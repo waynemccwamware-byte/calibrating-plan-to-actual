@@ -6,7 +6,9 @@ import { readFile } from 'node:fs/promises';
 
 const cell = (html, label) => {
   const m = new RegExp('data-label="' + label.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '">([^<]*)<', 'i').exec(html);
-  return m ? m[1].replace(/\s+/g, ' ').trim() : null;
+  if (!m) return null;
+  return m[1].replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 };
 const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
