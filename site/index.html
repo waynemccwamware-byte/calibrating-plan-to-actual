@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Calibrating your Plan to Actual Flight Data v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
+<!-- Calibrating your Plan to Actual Flight Data v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -389,7 +389,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.7</span>
+    <span class="ver mono">v0.7.1</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
 
@@ -1330,6 +1330,7 @@
   }
   function drawDA(){
     if (!DAX) return;
+    preparePng();
     const dots = $('showDots').checked;
     const W = Math.max(300, $('chDaFf').clientWidth || 600), H = Math.round(Math.min(380, Math.max(260, W * 0.55)));
     const xu = W < 600 ? '1,000 ft' : 'ft';
@@ -1343,9 +1344,8 @@
     else if (v < DAX.lo - 250 || v > DAX.hi + 250) out.textContent = 'outside your data (' + f0(DAX.lo) + ' to ' + f0(DAX.hi) + ' ft)';
     else out.innerHTML = 'expect <b class="fuel">' + DAX.lineFF(v / 1000).toFixed(1) + '</b> gph · ' + (v >= DAX.loT - 250 ? '<b>' + Math.round(DAX.curveT(v / 1000)) + '</b> KTAS' : 'no TAS curve below ' + f0(DAX.loT) + ' ft');
   }
-  function saveCockpit(){
-    if (!DAX) return;
-    const th = $('lightPng').checked ? THEMES.light : THEMES.dark;
+  function buildCockpitPng(light){
+    const th = light ? THEMES.light : THEMES.dark;
     const W = 1100, CH = 640, top = 110, gap = 70, H = top + CH * 2 + gap + 60;
     const strip = s => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
     const o1 = daOpts('ff', false), o2 = daOpts('tas', false); o1.mark = o2.mark = null;
@@ -1359,18 +1359,40 @@
       T(30, top + CH + gap - 6, 'True airspeed, kt, vs. density altitude, ft', 19, '#3fa7a0', 600) +
       '<g transform="translate(10,' + (top + CH + gap + 4) + ')">' + strip(daSvg(o2, W - 20, CH - 20, th, true)) + '</g>' +
       T(30, H - 20, 'Calibrating your Plan to Actual Flight Data · made ' + fmtDate(new Date().toISOString().slice(0, 10)) + ' · a planning aid; the POH governs', 14, th.text) + '</svg>';
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
-      const g = c.getContext('2d'); g.scale(2, 2); g.drawImage(img, 0, 0);
-      c.toBlob(b => {
-        const url = URL.createObjectURL(b), name = (S.tail || 'aircraft') + '-expected-cruise.png';
-        saveFile(name, b);
-        let box = $('pngBox'); if (!box){ box = document.createElement('div'); box.id = 'pngBox'; $('btnSaveCharts').closest('.actions').after(box); }
-        box.innerHTML = '<p class="hint" style="margin:8px 0 4px">Saved as <span class="mono">' + esc(name) + '</span>. If it didn’t save, long-press or right-click the picture to save it.</p><img src="' + url + '" alt="Expected fuel flow and TAS vs. density altitude" style="width:100%;max-width:420px;border:1px solid var(--bezel);border-radius:6px">';
-      }, 'image/png');
-    };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
+        const g = c.getContext('2d'); g.scale(2, 2); g.drawImage(img, 0, 0);
+        c.toBlob(b => b ? res(b) : rej(new Error('no image')), 'image/png');
+      };
+      img.onerror = () => rej(new Error('image failed'));
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  // The picture is made ahead of time, so the save happens right inside the click (Safari stalls a download started later, leaving a .download file)
+  let PNG = null, pngTimer = 0;
+  const pngKey = () => DAX ? [S.tail, $('lightPng').checked, DAX.lo, DAX.hi, DAX.loT, DAX.nRef, DAX.nLog, DAX.lineFF(5).toFixed(4), DAX.curveT(7).toFixed(4)].join('|') : '';
+  function preparePng(){
+    clearTimeout(pngTimer);
+    pngTimer = setTimeout(() => {
+      if (!DAX) return;
+      const key = pngKey();
+      if (PNG && PNG.key === key) return;
+      buildCockpitPng($('lightPng').checked).then(b => { PNG = { key, blob: b, url: URL.createObjectURL(b) }; }).catch(() => {});
+    }, 500);
+  }
+  function showPng(url, name, saved){
+    let box = $('pngBox'); if (!box){ box = document.createElement('div'); box.id = 'pngBox'; $('btnSaveCharts').closest('.actions').after(box); }
+    box.innerHTML = '<p class="hint" style="margin:8px 0 4px">' + (saved ? 'Saved as <span class="mono">' + esc(name) + '</span> in your downloads. ' : '') + 'If it didn’t save, long-press (iPhone, iPad) or right-click (Mac) the picture and choose Save Image.</p><img src="' + url + '" alt="Expected fuel flow and TAS vs. density altitude" style="width:100%;max-width:420px;border:1px solid var(--bezel);border-radius:6px">';
+  }
+  function saveCockpit(){
+    if (!DAX) return;
+    const name = (S.tail || 'aircraft') + '-expected-cruise.png';
+    if (PNG && PNG.key === pngKey()){ saveFile(name, PNG.blob); showPng(PNG.url, name, true); return; }
+    // not ready yet: make it now and show it to save by hand (a late download can stall in Safari)
+    const key = pngKey();
+    buildCockpitPng($('lightPng').checked).then(b => { PNG = { key, blob: b, url: URL.createObjectURL(b) }; showPng(PNG.url, name, false); }).catch(() => {});
   }
 
   // ---------- storage on this device (IndexedDB: one small record per flight) ----------
@@ -1519,7 +1541,7 @@
   async function saveFile(name, data){
     if (DL){ try { await DL.save({ filename: name, data }); return true; } catch (e){ return !!(e && e.code === 'declined'); } }
     const blob = data instanceof Blob ? data : new Blob([data]);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 4000);
     return true;
   }
   // ---------- controls ----------
@@ -1548,7 +1570,7 @@
   });
   $('daIn').addEventListener('input', () => { drawDA(); saveUI(); });
   $('showDots').addEventListener('change', () => { drawDA(); saveUI(); });
-  $('lightPng').addEventListener('change', saveUI);
+  $('lightPng').addEventListener('change', () => { saveUI(); preparePng(); });
   $('btnSaveCharts').addEventListener('click', saveCockpit);
   $('btnPlanTpl').addEventListener('click', () => {
     const csv = 'tail,dep_utc,from,to,ete,fuel_to_dest,taxi_fuel,distance_nm,tas_kt,headwind_kt\n' +
