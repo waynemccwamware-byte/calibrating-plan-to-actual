@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<!-- Calibrating your Plan to Actual Flight Data v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Calibrating your Plan to Actual Flight Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#10141a;
+    --bg-panel:#1b222c;
+    --bezel:#2a323f;
+    --bezel-hi:#3a4454;
+    --amber:#f5a623;
+    --amber-dim:#7a5a1e;
+    --amber-glow:rgba(245,166,35,0.35);
+    --text-primary:#e7e4dc;
+    --text-muted:#8b93a1;
+    --teal:#3fa7a0;
+    --alert:#e0705f;
+    --avgas:#4d94f0;   /* 100LL blue */
+    /* cylinder colors (app-specific) */
+    --c1:#f5a623; --c2:#3fa7a0; --c3:#4d94f0; --c4:#e0705f;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top, 0px);
+    padding-bottom:env(safe-area-inset-bottom, 0px);
+  }
+  *,*::before,*::after{ box-sizing:inherit; }
+  html{
+    background:var(--bg-deep);
+    overscroll-behavior:none;
+    scroll-padding-top:env(safe-area-inset-top, 0px);
+    color-scheme:dark;
+  }
+  body{
+    margin:0;
+    min-height:100vh;
+    overscroll-behavior:none;
+    background:radial-gradient(ellipse at 50% 0%, #171d26 0%, var(--bg-deep) 60%);
+    font-family:'IBM Plex Sans', sans-serif;
+    color:var(--text-primary);
+    padding:10px 12px 40px;
+  }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  .rig{ width:100%; max-width:820px; margin:0 auto; }
+
+  .title-row{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:2px; padding:0 4px;
+  }
+  .title-row h1{ font-size:19px; font-weight:600; margin:0; letter-spacing:0.01em; }
+  .title-row .ver{ font-size:11px; color:var(--text-muted); }
+
+  .purpose-line{
+    font-size:12.5px; color:var(--teal);
+    margin:4px 4px 10px; line-height:1.5;
+  }
+  .purpose-label{ color:var(--text-primary); }
+
+  .panel{ display:flex; flex-direction:column; gap:10px; }
+
+  .step{
+    display:grid; grid-template-columns:26px minmax(0,1fr); gap:10px;
+    padding:12px 14px;
+    background:var(--bg-panel);
+    border:1px solid var(--bezel-hi);
+    border-radius:10px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.03), 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .step-num{
+    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--amber);
+    border:1px solid var(--amber-dim); border-radius:50%;
+    width:24px; height:24px; display:flex; align-items:center; justify-content:center; margin-top:2px;
+  }
+  .step-body{ min-width:0; }
+  .step-body h2{ font-size:13.5px; font-weight:600; margin:0 0 2px; letter-spacing:0.02em; }
+  .step-body h3{ font-size:12.5px; font-weight:600; margin:14px 0 4px; color:var(--text-muted); letter-spacing:0.03em; text-transform:uppercase; }
+  .step-body p.hint{ font-size:12px; color:var(--text-muted); margin:0 0 8px; line-height:1.45; }
+
+  a{ color:var(--teal); text-decoration:none; }
+  a:hover{ text-decoration:underline; }
+
+  .actions{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .btn{
+    font:500 13px 'IBM Plex Sans', sans-serif; padding:10px 16px; border-radius:6px;
+    border:1px solid var(--bezel-hi); background:transparent; color:var(--text-muted); cursor:pointer;
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .btn:hover{ color:var(--amber); border-color:var(--amber); }
+  .btn:focus-visible{ outline:2px solid var(--amber); outline-offset:2px; }
+  .btn.primary{ color:var(--amber); border-color:var(--amber-dim); background:rgba(245,166,35,0.08); }
+  .fine{ margin:10px 4px 0; font-size:11px; line-height:1.6; color:var(--text-muted); }
+
+  .fld{
+    background:var(--bg-deep); color:var(--text-primary);
+    border:1px solid var(--bezel-hi); border-radius:6px;
+    font:500 16px 'IBM Plex Mono', monospace;
+    padding:5px 10px; width:98px; text-align:right; outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .fld::placeholder{ color:#566070; }
+  .fld:focus{ border-color:var(--amber); box-shadow:0 0 0 2px var(--amber-glow); }
+  .fld.bad{ border-color:var(--alert); }
+
+  /* step 1: drop zone */
+  .drop{
+    display:block; border:1.5px dashed var(--bezel-hi); border-radius:8px; padding:16px 14px;
+    text-align:center; font-size:13px; color:var(--text-muted); cursor:pointer; margin-bottom:10px;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .drop:hover, .drop.over{ border-color:var(--amber); background:rgba(245,166,35,0.05); color:var(--text-primary); }
+  .drop b{ color:var(--amber); font-weight:500; }
+  .drop input{ display:none; }
+  .loaded{ font:500 12.5px 'IBM Plex Mono', monospace; color:var(--teal); margin-top:8px; word-break:break-all; }
+  .loaded.warn{ color:var(--alert); font-family:'IBM Plex Sans', sans-serif; }
+
+  /* input rows */
+  .trow{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; align-items:center; padding:3px 0; }
+  .lbl{ font-size:13.5px; }
+  .lbl .sub{ color:var(--text-muted); font-size:11.5px; margin-left:4px; }
+  .val{ display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+  .uom{ font:500 12.5px 'IBM Plex Mono', monospace; color:var(--text-muted); min-width:28px; }
+  details.settings{ margin-top:8px; border-top:1px solid var(--bezel); padding-top:6px; }
+  details.settings summary{ font-size:12.5px; color:var(--text-muted); cursor:pointer; padding:4px 0; }
+  details.settings summary:hover{ color:var(--amber); }
+
+  /* stat tiles */
+  .tiles{ display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:8px; margin:6px 0 4px; }
+  .tile{ background:var(--bg-deep); border:1px solid var(--bezel); border-radius:8px; padding:8px 10px; }
+  .tile .k{ font-size:11px; color:var(--text-muted); }
+  .tile .v{ font:500 19px 'IBM Plex Mono', monospace; color:var(--amber); margin-top:2px; }
+  .tile .v.fuel{ color:var(--avgas); }
+  .tile .s{ font-size:11px; color:var(--text-muted); margin-top:1px; }
+  .tile .v .u{ font-size:12px; color:var(--text-muted); margin-left:3px; }
+
+  /* tables */
+  .tbl-wrap{ overflow-x:auto; }
+  table.res{ width:100%; border-collapse:collapse; margin-top:2px; font-size:13px; }
+  table.res th{ font:500 11.5px 'IBM Plex Sans', sans-serif; color:var(--text-muted); text-align:right; padding:0 6px 4px; white-space:nowrap; }
+  table.res th:first-child, table.res td:first-child{ text-align:left; padding-left:0; }
+  table.res td{ padding:5px 6px; border-top:1px solid var(--bezel); text-align:right; font-family:'IBM Plex Mono', monospace; white-space:nowrap; }
+  table.res td.txt{ font-family:'IBM Plex Sans', sans-serif; text-align:left; }
+  table.res tr.tot td{ font-weight:600; }
+  .hot{ color:var(--alert); }
+  .ok{ color:var(--teal); }
+  .amb{ color:var(--amber); }
+  .fuelc{ color:var(--avgas); }
+  .cyl{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:0; }
+
+  .note{ font-size:12.5px; line-height:1.5; margin:8px 0 0; padding:8px 10px; border-left:2px solid var(--bezel-hi); color:var(--text-muted); }
+  .note b, .note .mono, .note .key{ color:var(--text-primary); font-weight:500; }
+  .note .src{ font-size:11.5px; opacity:0.85; }
+  .note.warn{ border-left-color:var(--alert); }
+  .note.good{ border-left-color:var(--teal); }
+
+  /* phase bar */
+  .phasebar{ display:flex; height:16px; border-radius:4px; overflow:hidden; margin:8px 0 4px; border:1px solid var(--bezel); }
+  .phasebar div{ height:100%; }
+  .legend{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:11.5px; color:var(--text-muted); margin:4px 0; }
+  .legend span{ display:inline-flex; align-items:center; gap:5px; }
+  .legend i{ display:inline-block; width:12px; height:8px; border-radius:2px; }
+
+  /* charts */
+  .chart{ position:relative; margin:6px 0 10px; }
+  .chart .ctitle{ font-size:12px; color:var(--text-muted); margin:0 0 2px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .chart .readout{ font:500 11.5px 'IBM Plex Mono', monospace; color:var(--text-primary); min-height:16px; }
+  .chart svg{ display:block; width:100%; touch-action:pan-y; }
+  .chart svg text{ font:10.5px 'IBM Plex Mono', monospace; fill:#8b93a1; }
+
+  .seg{ display:inline-flex; flex-wrap:wrap; border:1px solid var(--bezel-hi); border-radius:6px; overflow:hidden; }
+  .seg button{ background:var(--bg-deep); color:var(--text-muted); border:0; border-right:1px solid var(--bezel-hi); padding:9px 12px; font:500 13px 'IBM Plex Sans', sans-serif; cursor:pointer; }
+  .seg button:last-child{ border-right:0; }
+  .seg button.on{ background:rgba(245,166,35,0.15); color:var(--amber); }
+  .unitrow{ display:flex; align-items:center; gap:8px; margin:8px 0 4px; font-size:13.5px; cursor:pointer; user-select:none; }
+  .unitrow input{ width:18px; height:18px; margin:0; accent-color:var(--amber); }
+  table.res tr.click{ cursor:pointer; }
+  table.res tr.click:hover td{ background:rgba(245,166,35,0.06); }
+  table.res td.dim{ color:var(--text-muted); }
+  .pill{ display:inline-block; font:500 10.5px 'IBM Plex Sans', sans-serif; padding:1px 6px; border-radius:8px; border:1px solid var(--bezel-hi); color:var(--text-muted); }
+  .pill.ok{ color:var(--teal); border-color:var(--teal); }
+  .pill.warn{ color:var(--alert); border-color:var(--alert); }
+  .hidden{ display:none !important; }
+  .msg{ font-size:13px; color:var(--teal); margin:-2px 0 8px; font-style:italic; }
+  .rec{ background:var(--bg-deep); border:1px solid var(--amber-dim); border-radius:8px; padding:8px 12px; margin:10px 0 4px; }
+  .rec h4{ margin:0 0 4px; font-size:11.5px; font-weight:600; color:var(--amber); letter-spacing:0.04em; text-transform:uppercase; }
+  .rec table{ width:100%; border-collapse:collapse; font-size:13px; }
+  .rec td{ padding:4px 0; border-top:1px solid var(--bezel); vertical-align:top; color:var(--text-muted); }
+  .rec tr:first-child td{ border-top:0; }
+  .rec td.v{ text-align:right; font-family:'IBM Plex Mono', monospace; color:var(--text-primary); white-space:nowrap; padding-left:12px; }
+  .rec td.v b{ color:var(--amber); font-weight:500; }
+  .pie{ display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin:8px 0 4px; }
+  .pie svg{ width:132px; height:132px; flex:none; }
+  .pie .pl{ font-size:12.5px; color:var(--text-muted); line-height:1.6; min-width:0; flex:1 1 220px; }
+  .pie .pl b{ font-family:'IBM Plex Mono', monospace; font-weight:500; }
+  .dacheck{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; background:var(--bg-deep); border:1px solid var(--bezel); border-radius:8px; padding:8px 12px; margin:8px 0; }
+  .dacheck .lbl{ font-size:13px; }
+  .dacheck .out{ font:500 15px 'IBM Plex Mono', monospace; color:var(--text-muted); }
+  .dacheck .out b{ color:var(--amber); font-weight:500; }
+  .dacheck .out b.fuel{ color:var(--avgas); }
+  .chart.cockpit svg text{ font-size:12px; }
+  .empty-msg{ font-size:12.5px; color:var(--text-muted); }
+
+  @media (max-width:480px){
+    body{ padding:8px 8px 32px; }
+    .step{ grid-template-columns:22px minmax(0,1fr); gap:8px; padding:10px 10px; }
+    .step-num{ width:20px; height:20px; font-size:11px; }
+    .fld{ width:86px; padding:7px 8px; }
+    .tiles{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .tile .v{ font-size:17px; }
+    table.res{ font-size:12px; }
+    table.res th, table.res td{ padding-left:4px; padding-right:4px; }
+    table.res th{ white-space:normal; font-size:11px; vertical-align:bottom; }
+  }
+  @media print{
+    body{ background:#fff; color:#000; }
+    .drop, details.settings, .actions{ display:none !important; }
+  }
+  @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
+</style>
+
+<!-- GGP-FOOTER-CSS START v1.16 · 25-Nov-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
+<script>
+(function () {
+  if (window.ggpLang) return;
+  var KEY = 'ggp-lang', I18N = false, SITES = ['geezer-geek-pilot-control-panel','weather-history-probability','digital-autopilots-quiz','tec-route-lookup','atc-chair-fly-trainer','days-flight-schedule','fuel-to-add','clearance-delivery','piston-ga-stats','claude-foreflight-primer','airfield-kml-builder','emergency-airstrips-mexico','tracking-piston-ga-accidents'];
+  var q = null, saved = null, lang, explicit = false;
+  try { q = new URLSearchParams(location.search).get('lang'); } catch (e) {}
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  if (q === 'en' || q === 'es') { lang = q; explicit = true; if (saved !== q) { try { localStorage.setItem(KEY, q); } catch (e) {} } }
+  else if (saved === 'en' || saved === 'es') { lang = saved; explicit = true; }
+  else {
+    var ua = navigator.userAgent || '';
+    var mobile = /iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    lang = mobile && /^es\b/i.test(first) ? 'es' : 'en';
+  }
+  var es = lang === 'es';
+  if (I18N) document.documentElement.lang = es ? 'es-MX' : 'en';
+  var MON = { en: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+              es: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'] };
+  var ATTRS = ['title', 'placeholder', 'aria-label', 'alt', 'value', 'content'];
+  var ours = function (host) { return SITES.indexOf(host.replace(/\.netlify\.app$/, '').replace(/^[a-z0-9-]+--/, '')) >= 0 && /\.netlify\.app$/.test(host); };
+  var withLang = function (href) {
+    try {
+      var u = new URL(href, location.href);
+      if (!/^https?:$/.test(u.protocol) || !ours(u.hostname)) return href;
+      u.searchParams.set('lang', lang);
+      return u.toString();
+    } catch (e) { return href; }
+  };
+  var G = window.ggpLang = {
+    lang: lang, es: es, explicit: explicit, i18n: I18N,
+    // L('English', 'Español'): the string for the current language (Spanish missing → English)
+    L: function (en, sp) { return es && sp != null ? sp : en; },
+    // dd-mmm-yyyy: 25-Nov-2026 / 25-nov-2026. Takes a Date or 'YYYY-MM-DD…'.
+    date: function (d) {
+      var y, m, dd;
+      if (d instanceof Date) { y = d.getFullYear(); m = d.getMonth(); dd = d.getDate(); }
+      else { var x = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if (!x) return String(d || ''); y = +x[1]; m = +x[2] - 1; dd = +x[3]; }
+      return (dd < 10 ? '0' : '') + dd + '-' + MON[lang][m] + '-' + y;
+    },
+    // any 25-Nov-2026 in a string, in the current language (25-nov-2026)
+    dmy: function (str) {
+      if (!es) return String(str == null ? '' : str);
+      return String(str == null ? '' : str).replace(/\b(\d{1,2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{4})\b/g,
+        function (m, d, mo, y) { return d + '-' + MON.es[MON.en.indexOf(mo)] + '-' + y; });
+    },
+    withLang: withLang,
+    // Elements marked data-es="…" (innerHTML) or data-es-title, data-es-placeholder, … get their Spanish once.
+    apply: function (root) {
+      if (!es) return;
+      root = root || document;
+      var els = root.querySelectorAll('[data-es],' + ATTRS.map(function (a) { return '[data-es-' + a + ']'; }).join(','));
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el.__ggpEs) continue;
+        el.__ggpEs = true;
+        if (el.hasAttribute('data-es') && (I18N || el.closest('.ggp-footer'))) el.innerHTML = el.getAttribute('data-es');
+        for (var j = 0; j < ATTRS.length; j++) {
+          var v = el.getAttribute('data-es-' + ATTRS[j]);
+          if (v != null && (I18N || el.closest('.ggp-footer'))) el.setAttribute(ATTRS[j], v);
+        }
+      }
+    },
+    // Save the choice and reload in it (the page is drawn once per language).
+    set: function (l) {
+      if (l !== 'en' && l !== 'es') return;
+      try { localStorage.setItem(KEY, l); } catch (e) {}
+      if (l === 'es' && !es) { try { fetch('https://tally.yuki.sh/counters/wamware/ggp-es-picked', { method: 'POST', keepalive: true }); } catch (e) {} }
+      if (l === lang && explicit) return;
+      var u = new URL(location.href); u.searchParams.delete('lang');
+      location.replace(u.toString());
+    }
+  };
+  // English | Español switch: any .ggp-lang-switch holding buttons with data-ggp-lang="en" / "es".
+  var mark = function () {
+    var bs = document.querySelectorAll('.ggp-lang-switch [data-ggp-lang]');
+    for (var i = 0; i < bs.length; i++) {
+      var on = bs[i].getAttribute('data-ggp-lang') === lang;
+      bs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      bs[i].classList.toggle('on', on);
+    }
+  };
+  document.addEventListener('click', function (ev) {
+    var t = ev.target instanceof Element ? ev.target : null;
+    var b = t && t.closest('.ggp-lang-switch [data-ggp-lang]');
+    if (b) { ev.preventDefault(); G.set(b.getAttribute('data-ggp-lang')); return; }
+    // carry the choice to the suite's other sites (each keeps its own storage)
+    var a = explicit && t && t.closest('a[href]');
+    if (a) { var h = withLang(a.href); if (h !== a.href) a.href = h; }
+  }, true);
+  var links = function () {
+    if (!explicit) return;
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) { var h = withLang(as[i].href); if (h !== as[i].href) as[i].href = h; }
+  };
+  document.addEventListener('DOMContentLoaded', function () { G.apply(); mark(); links(); });
+  G.mark = mark;
+})();
+</script>
+<style>
+.ggp-footer{
+  --ggp-amber:#f5a623; --ggp-muted:#8b93a1; --ggp-bezel:#2a323f; --ggp-bezel-hi:#3a4454;
+  box-sizing:border-box; width:100%; max-width:640px; margin:28px auto 0; padding:16px 0 8px;
+  border-top:1px solid var(--ggp-bezel); text-align:center;
+  font-family:'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size:11px; line-height:1.5; color:var(--ggp-muted);
+}
+.ggp-footer *, .ggp-footer *::before, .ggp-footer *::after{ box-sizing:border-box; }
+.ggp-footer .ggp-back{ margin:0 0 12px; }
+.ggp-footer .ggp-back a{
+  display:inline-block; padding:6px 14px; border:1px solid var(--ggp-bezel-hi); border-radius:5px;
+  background:var(--ggp-bezel); color:var(--ggp-amber); font-size:12px; font-weight:500; text-decoration:none;
+}
+.ggp-footer .ggp-back a:hover{ background:var(--ggp-bezel-hi); color:var(--ggp-amber); text-decoration:none; }
+.ggp-footer .ggp-extra{ margin:0 0 6px; text-wrap:balance; }
+.ggp-footer .ggp-credit{ margin:0; }
+.ggp-footer .ggp-extra a, .ggp-footer .ggp-credit a{
+  color:var(--ggp-muted); text-decoration:none; border-bottom:1px solid var(--ggp-bezel-hi); padding-bottom:1px;
+}
+.ggp-footer .ggp-extra a:hover, .ggp-footer .ggp-credit a:hover{ color:var(--ggp-amber); border-bottom-color:var(--ggp-amber); }
+.ggp-footer .ggp-count{ margin-top:6px; }
+.ggp-footer .ggp-count:empty{ display:none; }
+.ggp-footer .ggp-count a{ color:inherit; text-decoration:none; border-bottom:1px dotted var(--ggp-bezel-hi); padding-bottom:1px; }
+.ggp-footer .ggp-count a:hover{ color:var(--ggp-amber); border-bottom-color:var(--ggp-amber); }
+.ggp-footer .ggp-actions{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:12px; }
+.ggp-footer .ggp-pill{
+  display:inline-flex; align-items:center; gap:7px; margin:0; padding:8px 16px;
+  border:1px solid var(--ggp-bezel-hi); border-radius:20px; background:transparent; color:var(--ggp-muted);
+  font:inherit; font-size:12.5px; line-height:1.2; cursor:pointer; transition:color .15s ease, border-color .15s ease;
+}
+.ggp-footer a.ggp-pill{ text-decoration:none; }
+/* v1.6: shown under a feedback button when no email app opened */
+.ggp-fb-note{ flex-basis:100%; margin:10px auto 0; max-width:460px; padding:10px 12px; border:1px solid #3a4454; border-radius:6px;
+  font:12px/1.5 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; color:#8b93a1; text-align:center; }
+.ggp-fb-note b{ color:#e7e4dc; font-weight:500; user-select:all; }
+.ggp-fb-note button{ margin-left:8px; padding:3px 10px; border:1px solid #3a4454; border-radius:12px; background:transparent;
+  color:#f5a623; font:inherit; cursor:pointer; }
+.ggp-footer .ggp-pill:hover{ color:var(--ggp-amber); border-color:var(--ggp-amber); background:transparent; }
+.ggp-footer .ggp-pill svg{ width:15px; height:15px; flex-shrink:0; }
+.ggp-footer .ggp-pill span{ text-wrap:balance; }
+@media (max-width:400px){ .ggp-footer .ggp-pill{ font-size:12px; padding:8px 12px; gap:6px; } }
+.ggp-footer a:focus-visible, .ggp-footer .ggp-pill:focus-visible{ outline:2px solid var(--ggp-amber); outline-offset:2px; }
+@media print{
+  .ggp-footer .ggp-back, .ggp-footer .ggp-extra, .ggp-footer .ggp-count, .ggp-footer .ggp-actions{ display:none !important; }
+  .ggp-footer{ border-top:0; margin-top:8px; padding-top:0; }
+}
+/* v1.15: English | Español switch (App Conventions "Language"); sits at the right end of the title row */
+.ggp-lang-switch{ display:inline-flex; flex-shrink:0; border:1px solid #f5a623; border-radius:16px; overflow:hidden;
+  font:600 12.5px/1 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.ggp-lang-switch button{ margin:0; padding:7px 12px; border:0; background:transparent; color:#f5a623; font:inherit; cursor:pointer; }
+.ggp-lang-switch button + button{ border-left:1px solid #f5a623; }
+.ggp-lang-switch button.on, .ggp-lang-switch button[aria-pressed="true"]{ background:#f5a623; color:#10141a; }
+.ggp-lang-switch button:not(.on):hover{ background:rgba(245,166,35,.15); }
+.ggp-lang-switch button:focus-visible{ outline:2px solid #e7e4dc; outline-offset:-3px; }
+@media (max-width:400px){ .ggp-lang-switch button{ padding:7px 9px; font-size:12px; } }
+@media print{ .ggp-lang-switch{ display:none !important; } }
+</style>
+<!-- GGP-FOOTER-CSS END -->
+
+</head>
+<body>
+<div class="rig">
+
+  <div class="title-row">
+    <h1>Calibrating your Plan to Actual Flight Data</h1>
+    <span class="ver mono">v0.6</span>
+  </div>
+  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
+
+  <div class="panel">
+
+    <section class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h2>Load flight logs</h2>
+        <p class="hint">From the SD card's <span class="mono">data_log</span> folder (files like <span class="mono">log_261120_123731_KHWD.csv</span>), or a bulk download from a service such as FlySto. Each flight is boiled down to a short summary and kept in this browser, so next time you only add new logs.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".csv,text/csv" multiple>
+          <b>Choose log files</b> (select as many as you like) or drop them here
+        </label>
+        <div class="actions">
+          <label class="btn" id="btnFolderLbl" style="display:inline-block">Choose a folder<input type="file" id="folder" webkitdirectory multiple style="display:none"></label>
+          <button class="btn" id="btnExample" type="button">Try a made-up example</button>
+          <button class="btn" id="btnForget" type="button">Forget stored flights</button>
+        </div>
+        <div class="loaded" id="loaded" role="status" aria-live="polite"></div>
+        <details class="settings" id="settings">
+          <summary>Aircraft and engine settings (saved on this device)</summary>
+          <div class="trow">
+            <div class="lbl">Tail number <span class="sub">matches your ForeFlight Flights</span></div>
+            <div class="val"><input class="fld" id="setTail" autocomplete="off" style="width:110px;text-align:left;text-transform:uppercase" placeholder="N211WP"></div>
+          </div>
+          <div class="trow">
+            <div class="lbl">Rated horsepower</div>
+            <div class="val"><input class="fld" id="setHp" inputmode="decimal" autocomplete="off"><span class="uom">hp</span></div>
+          </div>
+          <div class="trow">
+            <div class="lbl">LOP horsepower per gph <span class="sub">14.9 for 8.5:1 compression</span></div>
+            <div class="val"><input class="fld" id="setK" inputmode="decimal" autocomplete="off"><span class="uom">hp/gph</span></div>
+          </div>
+          <div class="trow">
+            <div class="lbl">ForeFlight cruise bias <span class="sub">speed / fuel flow, as set in your performance profile</span></div>
+            <div class="val"><input class="fld" id="setBiasS" inputmode="decimal" autocomplete="off" style="width:70px"><span class="uom">%</span><input class="fld" id="setBiasF" inputmode="decimal" autocomplete="off" style="width:70px"><span class="uom">%</span></div>
+          </div>
+          <div class="trow">
+            <div class="lbl">Time you add to ForeFlight’s ETE <span class="sub">for pattern or approach, in your own planning</span></div>
+            <div class="val"><input class="fld" id="setArr" inputmode="decimal" autocomplete="off"><span class="uom">min</span></div>
+          </div>
+          <div class="trow" style="grid-template-columns:1fr">
+            <div class="lbl">Configuration changes <span class="sub">one per line: date, then what changed; add “exclude” to leave that period out of baselines</span></div>
+            <textarea class="fld" id="setPeriods" rows="4" style="width:100%;text-align:left;font-size:13px;font-family:'IBM Plex Mono',monospace" placeholder="2019-07-01 Supercharger installed exclude&#10;2020-12-01 New MT prop&#10;2021-01-22 Supercharger removed"></textarea>
+          </div>
+          <label class="unitrow"><input type="checkbox" id="setLop"> I cruise lean of peak <span class="sub" style="color:var(--text-muted);font-size:11.5px">(percent power is shown as an estimate when the log can't confirm it)</span></label>
+          <p class="hint" style="margin-top:6px">Defaults fit a DA40 with the Lycoming IO-360-M1A (180 hp, 8.5:1 compression). Lean of peak, power tracks fuel flow almost directly: hp ≈ gph × 14.9 for 8.5:1 engines (the GAMI/APS rule of thumb). Set your own engine’s numbers for other aircraft. Configuration changes matter for step 5: the expected curves use only the current configuration, and anything marked “exclude” (a supercharger, say) stays out entirely.</p>
+          <div class="actions"><button class="btn" id="btnDefaults" type="button">Restore defaults</button></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h2>Period</h2>
+        <p class="hint">The flights to look at. It also sets the dates in the request for your ForeFlight plans (step 3).</p>
+        <div class="seg" id="period" role="group" aria-label="Period">
+          <button type="button" data-p="last">Last flight</button><button type="button" data-p="30">30 days</button><button type="button" data-p="90">90 days</button><button type="button" data-p="365">12 months</button><button type="button" data-p="all">All</button>
+        </div>
+        <div class="trow" style="margin-top:8px">
+          <div class="lbl">Or from <input class="fld" id="from" autocomplete="off" placeholder="01-Dec-2025" style="width:140px;text-align:left;font-size:14px"> to <input class="fld" id="to" autocomplete="off" placeholder="30-Nov-2026" style="width:140px;text-align:left;font-size:14px"> <span class="sub" id="rangeNote"></span></div>
+        </div>
+        <div class="tiles hidden" id="sumTiles"></div>
+      </div>
+    </section>
+
+    <section class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h2>Your ForeFlight plans <span style="font-weight:400;color:var(--text-muted)">(for step 4)</span></h2>
+        <p class="hint">Planned ETE and fuel to destination for each flight, from your saved ForeFlight Flights. Two ways to get them:</p>
+        <p class="hint"><b style="color:var(--text-primary);font-weight:500">With Claude and the ForeFlight connector:</b> copy the request into a Claude chat and load the .json file it gives you. The dates come from step 2, the tail number from your settings.</p>
+        <div class="actions" style="margin-bottom:6px"><button class="btn primary" id="btnCopyReq" type="button">Copy the request for Claude</button></div>
+        <details class="settings" style="margin:0 0 10px;border-top:0;padding-top:0"><summary>Show the request</summary>
+        <pre id="ffReq" class="mono" style="white-space:pre-wrap;font-size:11.5px;line-height:1.5;color:var(--text-muted);background:var(--bg-deep);border:1px solid var(--bezel);border-radius:8px;padding:8px 10px;margin:4px 0 0"></pre>
+        </details>
+        <p class="hint"><b style="color:var(--text-primary);font-weight:500">Without Claude:</b> fill in the CSV template (one row per flight, from each Flight’s navlog in ForeFlight: date and time, from, to, ETE, fuel to destination; distance and TAS if you want the wind and speed split).</p>
+        <label class="drop" id="dropPlan" style="padding:10px 14px">
+          <input type="file" id="planFile" accept=".json,application/json,.csv,text/csv">
+          <b>Choose a plan file</b> (.json or .csv) or drop it here
+        </label>
+        <div class="actions"><button class="btn" id="btnPlanTpl" type="button">Download the CSV template</button></div>
+        <div class="loaded" id="planStatus" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <div id="results" class="panel hidden">
+
+      <section class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <h2>Plan vs. actual</h2>
+          <p class="msg">Calibrate your ForeFlight performance numbers to real life.</p>
+          <div id="planBlock"></div>
+          <h3>Headwind or tailwind, share of cruise time</h3>
+          <div id="windBlock"></div>
+        </div>
+      </section>
+
+      <section class="step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <h2>Expected performance vs. density altitude</h2>
+          <p class="msg">Am I operating my aircraft properly to get the performance I should expect?</p>
+          <p class="hint">Cruise at full throttle, lean of peak, steady stretches of 5 minutes or more; density altitude is worked out from each log’s pressure altitude and OAT. The <b style="color:var(--text-primary);font-weight:500">expected</b> curves come from your current configuration: your reference records (CSV with columns <span class="mono">date, da, ff, tas</span>) plus every stored flight since the last configuration change. Dots are the flights in the period you picked.</p>
+          <label class="drop" id="dropRef" style="padding:10px 14px">
+            <input type="file" id="refFile" accept=".csv,text/csv">
+            <b>Choose a reference baseline</b> (.csv) or drop it here
+          </label>
+          <div class="loaded" id="refStatus" role="status" aria-live="polite"></div>
+          <div id="daBlock"></div>
+          <div class="dacheck" id="daCheck">
+            <span class="lbl">Density altitude on the panel</span>
+            <input class="fld" id="daIn" inputmode="numeric" autocomplete="off" placeholder="7500"><span class="uom">ft</span>
+            <span class="out" id="daOut"></span>
+          </div>
+          <label class="unitrow"><input type="checkbox" id="showDots" checked> Show this period’s flights on the charts</label>
+          <div class="chart cockpit" id="chDaFf"></div>
+          <div class="chart cockpit" id="chDaTas"></div>
+          <div class="actions">
+            <button class="btn primary" id="btnSaveCharts" type="button">Save charts for the cockpit</button>
+            <label class="unitrow" style="margin:0"><input type="checkbox" id="lightPng"> Light background (for printing)</label>
+          </div>
+          <p class="hint" style="margin-top:8px">Saves one picture of both expected curves, gridded every 500 ft, 0.5 gph and 2 kt. Put it in ForeFlight Documents (it takes PNG images) or Photos so it’s there with no signal. This page also keeps your flights and settings in this browser.</p>
+        </div>
+      </section>
+
+    </div>
+
+  </div>
+
+  <p class="fine">Planning aid only. Figures come straight from the recorded engine and flight data, which carries the same sensor limits as the panel. Percent power is an estimate from fuel flow and holds only lean of peak. ForeFlight’s numbers and your own planning stay your call; for anything that looks wrong with the engine, talk to your mechanic or an engine-data service such as SavvyMx.</p>
+
+  <!-- GGP-FOOTER START v1.16 · 25-Nov-2026 · shared footer, App Conventions §5a · master: Control Panel repo tools/ggp-footer -->
+<footer class="ggp-footer">
+  <div class="ggp-back"><a href="https://geezer-geek-pilot-control-panel.netlify.app/" data-es="&larr; Volver a las apps de GeezerGeek Pilot">&larr; Back to GeezerGeek Pilot Apps</a></div>
+  <div class="ggp-credit">Wayne McClelland (<a href="https://geezer-geek-pilot-control-panel.netlify.app/airports/" target="_blank" rel="noopener" data-es="aeropuertos visitados">airports visited</a>), <a href="https://youtube.com/@GeezerGeekPilot" target="_blank" rel="noopener">GeezerGeek Pilot</a>, <a href="https://geezer-geek-pilot-control-panel.netlify.app/reference" target="_blank" rel="noopener" data-es="Material de referencia">Reference Materials</a></div>
+  <div class="ggp-actions">
+    <button class="ggp-pill ggp-share" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.5" x2="15.4" y2="6.5"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/></svg><span data-es="Comparte las apps de GeezerGeek Pilot con amigos pilotos">Share GeezerGeek Pilot Apps with pilot friends</span></button>
+    <button class="ggp-pill ggp-feedback" type="button" data-app="Calibrating your Plan to Actual Flight Data"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-es="Comentarios a GeezerGeek Pilot">Feedback to GeezerGeek Pilot</span></button>
+    <a class="ggp-pill ggp-videos" href="https://www.youtube.com/playlist?list=PLZEU99ONr5bE" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15" fill="currentColor"/></svg><span data-es="Videos de introducción en YouTube (en inglés)">YouTube intros to the apps</span></a>
+  </div>
+</footer>
+<!-- GGP-FOOTER END -->
+
+</div>
+<script>
+(function(){
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const SKEY = 'g1000Debrief.settings.v1';
+  const DEFAULTS = { hp: 180, k: 14.9, cht: 400, tail: '', lop: true, biasS: 0, biasF: 0, arr: 5, periods: '' };
+  const CYL_COLORS = ['#f5a623', '#3fa7a0', '#4d94f0', '#e0705f', '#b48ef0', '#9ccf5a'];
+  const PHASES = {
+    taxiOut: { name: 'Taxi out / run-up', color: '#566070' },
+    climb:   { name: 'Climb',             color: '#e0705f' },
+    cruise:  { name: 'Cruise',            color: '#3fa7a0' },
+    descent: { name: 'Descent',           color: '#4d94f0' },
+    taxiIn:  { name: 'Taxi in',           color: '#3a4454' }
+  };
+  const fmtDate = d => (window.ggpLang ? window.ggpLang.date(d) : d);
+
+  // ---------- settings ----------
+  let S = Object.assign({}, DEFAULTS);
+  try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s) S = Object.assign(S, s); } catch (e) {}
+  const showSettings = () => { $('setHp').value = S.hp; $('setK').value = S.k; $('setTail').value = S.tail || ''; $('setLop').checked = !!S.lop; $('setBiasS').value = S.biasS; $('setBiasF').value = S.biasF; $('setArr').value = S.arr; $('setPeriods').value = S.periods || ''; };
+  const readSettings = () => {
+    const n = (id, lo, hi) => { const v = Number($(id).value); const ok = isFinite(v) && v >= lo && v <= hi; $(id).classList.toggle('bad', !ok); return ok ? v : null; };
+    const hp = n('setHp', 50, 1000), k = n('setK', 10, 20);
+    if (hp != null) S.hp = hp; if (k != null) S.k = k;
+    S.tail = $('setTail').value.trim().toUpperCase(); S.lop = $('setLop').checked;
+    const bs = n('setBiasS', -30, 30), bf = n('setBiasF', -30, 30), ar = n('setArr', 0, 60);
+    if (bs != null) S.biasS = bs; if (bf != null) S.biasF = bf; if (ar != null) S.arr = ar;
+    S.periods = $('setPeriods').value;
+    try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {}
+  };
+
+  // ---------- CSV parsing ----------
+  // G1000 logs: line 1 "#airframe_info, ...", line 2 units ("#yyy-mm-dd, ..."), line 3 column names, then 1 row per second.
+  // Names and values are padded with spaces; we match names with spaces removed, case-insensitive.
+  const COLS = {
+    date: ['lcldate'], time: ['lcltime'], utcofs: ['utcofst'],
+    lat: ['latitude'], lon: ['longitude'],
+    altB: ['altb'], baro: ['baroa'], altMSL: ['altmsl', 'altgps'], ias: ['ias'], gs: ['gndspd'], vs: ['vspd'], oat: ['oat'],
+    ff: ['e1fflow'], oilT: ['e1oilt'], oilP: ['e1oilp'], map: ['e1map'], rpm: ['e1rpm'],
+    fqL: ['fqtyl'], fqR: ['fqtyr'], volt: ['volt1'], amp: ['amp1'],
+    tas: ['tas'], trk: ['trk'], hdg: ['hdg'], wndSpd: ['wndspd'], wndDr: ['wnddr'], magVar: ['magvar'], afcs: ['afcson']
+  };
+  function splitLine(line){ return line.split(','); }
+  function parseLog(text, fileName){
+    const lines = text.split(/\r?\n/);
+    let meta = {}, hdrIdx = -1;
+    for (let i = 0; i < Math.min(lines.length, 20); i++){
+      const l = lines[i];
+      if (/^#airframe_info/i.test(l)){
+        l.replace(/(\w+)="([^"]*)"/g, (m, k, v) => { meta[k] = v; return m; });
+      }
+      const norm = l.toLowerCase().replace(/\s+/g, '');
+      if (!l.startsWith('#') && /(^|,)lcltime(,|$)/.test(norm)){ hdrIdx = i; break; }
+    }
+    if (hdrIdx < 0) throw new Error("This doesn't look like a G1000 data log: no column header with “Lcl Time” in the first lines.");
+    const names = splitLine(lines[hdrIdx]).map(s => s.toLowerCase().replace(/\s+/g, ''));
+    const idx = {};
+    for (const key in COLS){ const j = names.findIndex(n => COLS[key].includes(n)); if (j >= 0) idx[key] = j; }
+    const cht = [], egt = [];
+    for (let c = 1; c <= 6; c++){
+      const a = names.indexOf('e1cht' + c), b = names.indexOf('e1egt' + c);
+      if (a >= 0) cht.push(a); if (b >= 0) egt.push(b);
+    }
+    if (idx.time == null) throw new Error('No time column in this log.');
+    const rows = [];
+    let t0 = null, lastT = -1, dayOffset = 0;
+    for (let i = hdrIdx + 1; i < lines.length; i++){
+      const l = lines[i];
+      if (!l || l.startsWith('#')) continue;
+      const f = splitLine(l);
+      const g = k => { const j = idx[k]; if (j == null) return null; const s = (f[j] || '').trim(); if (s === '') return null; const v = Number(s); return isFinite(v) ? v : null; };
+      const ts = (f[idx.time] || '').trim();
+      const m = /^(\d{1,2}):(\d{2}):(\d{2})/.exec(ts);
+      if (!m) continue;
+      let sec = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + dayOffset;
+      if (t0 == null) t0 = sec;
+      if (sec < lastT - 3600){ dayOffset += 86400; sec += 86400; }   // past midnight
+      if (sec <= lastT) continue;                                     // duplicate second
+      lastT = sec;
+      const r = {
+        t: sec - t0, clock: ts,
+        lat: g('lat'), lon: g('lon'), altB: g('altB'), baro: g('baro'), altMSL: g('altMSL'), ias: g('ias'), gs: g('gs'), vs: g('vs'), oat: g('oat'),
+        ff: g('ff'), oilT: g('oilT'), oilP: g('oilP'), map: g('map'), rpm: g('rpm'), fqL: g('fqL'), fqR: g('fqR'),
+        tas: g('tas'), trk: g('trk'), hdg: g('hdg'), wndSpd: g('wndSpd'), wndDr: g('wndDr'), magVar: g('magVar'),
+        cht: cht.map(j => { const v = Number((f[j] || '').trim()); return (f[j] || '').trim() !== '' && isFinite(v) && v > -40 && v < 700 ? v : null; }),
+        egt: egt.map(j => { const v = Number((f[j] || '').trim()); return (f[j] || '').trim() !== '' && isFinite(v) && v > -40 && v < 1900 ? v : null; })
+      };
+      if (!rows.length){ r.date = (idx.date != null ? (f[idx.date] || '').trim() : ''); r.utcOfs = (idx.utcofs != null ? (f[idx.utcofs] || '').trim() : ''); }
+      rows.push(r);
+    }
+    if (rows.length < 60) throw new Error('The log has fewer than 60 rows of data, too short to debrief.');
+    const fm = /log_(\d{2})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})_([A-Z0-9]{2,5})/i.exec(fileName || '');
+    return { rows, meta, nCht: cht.length, nEgt: egt.length, have: idx,
+             dep: fm ? fm[7].toUpperCase() : null,
+             date: rows[0].date || (fm ? ('20' + fm[1] + '-' + fm[2] + '-' + fm[3]) : ''), utcOfs: rows[0].utcOfs || '' };
+  }
+
+  // ---------- helpers ----------
+  const mean = a => { let s = 0, n = 0; for (const v of a) if (v != null && isFinite(v)) { s += v; n++; } return n ? s / n : null; };
+  const median = a => { const b = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); if (!b.length) return null; const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  const maxOf = a => { let m = null; for (const v of a) if (v != null && (m == null || v > m)) m = v; return m; };
+  const minOf = a => { let m = null; for (const v of a) if (v != null && (m == null || v < m)) m = v; return m; };
+  const hmm = s => { s = Math.round(s / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const f1 = v => v == null ? '—' : v.toFixed(1);
+  const f0 = v => v == null ? '—' : Math.round(v).toLocaleString('en-US');
+  const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
+  function smooth(arr, half){
+    const out = new Array(arr.length);
+    let s = 0, n = 0, lo = 0, hi = -1;
+    for (let i = 0; i < arr.length; i++){
+      const a = Math.max(0, i - half), b = Math.min(arr.length - 1, i + half);
+      while (hi < b){ hi++; if (arr[hi] != null) { s += arr[hi]; n++; } }
+      while (lo < a){ if (arr[lo] != null) { s -= arr[lo]; n--; } lo++; }
+      out[i] = n ? s / n : null;
+    }
+    return out;
+  }
+  function nm(lat1, lon1, lat2, lon2){
+    const R = 3440.065, r = Math.PI / 180;
+    const dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+
+  // ---------- analysis ----------
+  function analyze(log){
+    const R = log.rows, n = R.length;
+    const dt = R.map((r, i) => i ? Math.min(5, r.t - R[i - 1].t) : 0);
+    const alt = R.map(r => r.altB != null ? r.altB : r.altMSL);
+    const engOn = R.map(r => r.rpm != null ? r.rpm > 500 : (r.ff != null && r.ff > 1));
+    // airborne: IAS >= 50 kt (ground speed if no IAS), held 20 s
+    const fast = R.map(r => { const s = r.ias != null ? r.ias : r.gs; return s != null && s >= 50; });
+    let toIdx = -1, ldgIdx = -1;
+    for (let i = 0; i + 20 < n; i++){ let ok = true; for (let j = i; j < i + 20; j++) if (!fast[j]) { ok = false; break; } if (ok) { toIdx = i; break; } }
+    for (let i = n - 1; i - 20 >= 0; i--){ let ok = true; for (let j = i; j > i - 20; j--) if (!fast[j]) { ok = false; break; } if (ok) { ldgIdx = i; break; } }
+    const firstOn = engOn.indexOf(true), lastOn = engOn.lastIndexOf(true);
+    // vertical speed, smoothed over ~1 minute
+    let vsRaw = R.map(r => r.vs);
+    if (vsRaw.every(v => v == null)) vsRaw = alt.map((a, i) => (i && a != null && alt[i - 1] != null && dt[i]) ? (a - alt[i - 1]) / dt[i] * 60 : null);
+    const vsS = smooth(vsRaw, 30);
+    // phase per row
+    const ph = new Array(n).fill(null);
+    for (let i = 0; i < n; i++){
+      if (toIdx < 0 || i < toIdx) ph[i] = engOn[i] ? 'taxiOut' : null;
+      else if (i > ldgIdx) ph[i] = engOn[i] ? 'taxiIn' : null;
+      else ph[i] = vsS[i] > 250 ? 'climb' : vsS[i] < -250 ? 'descent' : 'cruise';
+    }
+    // tidy airborne phases: short runs (< 90 s) take the phase before them; short level-offs inside a climb or descent stay with it
+    if (toIdx >= 0){
+      const runs = [];
+      for (let i = toIdx; i <= ldgIdx; i++){
+        if (!runs.length || runs[runs.length - 1].p !== ph[i]) runs.push({ p: ph[i], a: i, b: i }); else runs[runs.length - 1].b = i;
+      }
+      for (let k = 0; k < runs.length; k++){
+        const r = runs[k], len = R[r.b].t - R[r.a].t;
+        const minLen = r.p === 'cruise' ? 180 : 90;
+        if (len < minLen){
+          const prev = k ? runs[k - 1].p : (r.p === 'cruise' ? 'climb' : r.p);
+          const next = runs[k + 1] ? runs[k + 1].p : prev;
+          const to = k ? prev : next;
+          r.p = to; for (let i = r.a; i <= r.b; i++) ph[i] = to;
+        }
+      }
+      // the first airborne seconds are climb
+      for (let i = toIdx; i <= ldgIdx && ph[i] === 'cruise' && R[i].t - R[toIdx].t < 60; i++) ph[i] = 'climb';
+    }
+    // segments for display
+    const segs = [];
+    for (let i = 0; i < n; i++){
+      if (!ph[i]) continue;
+      const last = segs[segs.length - 1];
+      if (last && last.p === ph[i] && last.b === i - 1) last.b = i; else segs.push({ p: ph[i], a: i, b: i });
+    }
+    // legs: airborne stretches separated by at least 60 s on the ground (a touch-and-go stays in one leg)
+    const legs = [];
+    if (toIdx >= 0){
+      let a = toIdx, slowSince = -1;
+      for (let i = toIdx; i <= ldgIdx; i++){
+        if (!fast[i]){ if (slowSince < 0) slowSince = i; }
+        else {
+          if (slowSince >= 0 && R[i].t - R[slowSince].t >= 60){ legs.push({ a, b: slowSince - 1 }); a = i; }
+          slowSince = -1;
+        }
+      }
+      legs.push({ a, b: ldgIdx });
+      for (const L of legs){
+        let g = 0, d = 0; const hw = [];
+        for (let i = L.a + 1; i <= L.b; i++){
+          if (R[i].ff != null) g += R[i].ff * dt[i] / 3600;
+          if (R[i].lat != null && R[i - 1].lat != null) d += nm(R[i - 1].lat, R[i - 1].lon, R[i].lat, R[i].lon);
+          if (R[i].tas != null && R[i].gs != null && vsS[i] != null && Math.abs(vsS[i]) < 400) hw.push(R[i].tas - R[i].gs);
+        }
+        L.sec = R[L.b].t - R[L.a].t; L.gal = g; L.dist = d; L.hw = mean(hw);
+        // arrival: from first crossing inside 10 NM of the touchdown point to touchdown, against a straight-in at the groundspeed at the ring
+        const land = R[L.b];
+        if (land.lat != null){
+          let e = L.b;
+          while (e > L.a && R[e - 1].lat != null && nm(R[e - 1].lat, R[e - 1].lon, land.lat, land.lon) <= 10) e--;
+          if (e > L.a && R[L.b].t - R[e].t > 60){
+            const gsRing = mean(R.slice(Math.max(L.a, e - 15), e + 15).map(r => r.gs));
+            L.arrSec = R[L.b].t - R[e].t;
+            if (gsRing && gsRing > 40) L.arrOverSec = L.arrSec - 10 / gsRing * 3600;
+          }
+        }
+      }
+    }
+    // per-phase totals
+    const per = {};
+    for (const k in PHASES) per[k] = { sec: 0, gal: 0, ffs: [] };
+    let gal = 0, dist = 0;
+    for (let i = 1; i < n; i++){
+      const p = ph[i];
+      if (!p) continue;
+      per[p].sec += dt[i];
+      if (R[i].ff != null){ const g = R[i].ff * dt[i] / 3600; per[p].gal += g; gal += g; per[p].ffs.push(R[i].ff); }
+      if (i > toIdx && i <= ldgIdx && R[i].lat != null && R[i - 1].lat != null) dist += nm(R[i - 1].lat, R[i - 1].lon, R[i].lat, R[i].lon);
+    }
+    // tank quantity: median of the first and last minute with the engine running
+    let fqStart = null, fqEnd = null;
+    if (log.have.fqL != null && log.have.fqR != null && firstOn >= 0){
+      const tot = R.map(r => (r.fqL != null && r.fqR != null) ? r.fqL + r.fqR : null);
+      fqStart = median(tot.slice(firstOn, Math.min(lastOn, firstOn + 60)));
+      fqEnd = median(tot.slice(Math.max(firstOn, lastOn - 60), lastOn + 1));
+    }
+    // ----- mixture events in level flight: a slow sweep through peak (gives each cylinder's peak and the GAMI spread)
+    // or a big pull (fuel flow snapped from rich to LOP in seconds: no per-cylinder peak, only an LOP indication) -----
+    const ffS = smooth(R.map(r => r.ff), 2);
+    const level = i => vsS[i] != null && Math.abs(vsS[i]) < 400;
+    const pulls = [];
+    if (toIdx >= 0 && log.nEgt){
+      for (let i = toIdx + 30; i <= ldgIdx - 30; i++){
+        if (!level(i) || ffS[i] == null) continue;
+        let j = -1;
+        for (let k = i + 1; k <= ldgIdx && R[k].t - R[i].t <= 150; k++) if (ffS[k] != null && ffS[i] - ffS[k] >= 2.0) { j = k; break; }
+        if (j < 0) continue;
+        // start where fuel flow was still at its rich value (step back while it was not higher just before)
+        let a = i; while (a > toIdx && ffS[a - 1] != null && ffS[a - 1] <= ffS[a] + 0.05 && R[i].t - R[a - 1].t < 60 && ffS[a - 1] >= ffS[i] - 0.3) a--;
+        // end where fuel flow stops coming down (no further 0.2 gph drop within 20 s)
+        let b = j;
+        for (;;){ let nx = -1; for (let k = b + 1; k <= ldgIdx && R[k].t - R[b].t <= 20; k++) if (ffS[k] != null && ffS[k] < ffS[b] - 0.2) { nx = k; break; } if (nx < 0) break; b = nx; }
+        while (b < ldgIdx && ffS[b + 1] != null && ffS[b + 1] < ffS[b]) b++;
+        const endT = R[b].t;
+        let w = b; while (w < ldgIdx && R[w + 1].t - endT <= 240 && level(w + 1) && R[w + 1].ff != null && Math.abs(R[w + 1].ff - ffS[b]) < 0.6) w++;
+        const mapA = R[a].map, mapB = R[Math.min(w, b + 30)].map, rpmA = R[a].rpm, rpmB = R[Math.min(w, b + 30)].rpm;
+        if ((mapA != null && mapB != null && mapA - mapB > 1.0) || (rpmA != null && rpmB != null && Math.abs(rpmA - rpmB) > 120)) { i = b; continue; }
+        let d0 = a; while (d0 < b && ffS[d0] > ffS[a] - 0.5) d0++;
+        let d1 = b; while (d1 > d0 && ffS[d1] < ffS[b] + 0.5) d1--;
+        const egtRise = mean(Array.from({ length: log.nEgt }, (_, c) => (maxOf(R.slice(a, Math.min(w, b + 60) + 1).map(r => r.egt[c])) || 0) - (R[a].egt[c] || 0)));
+        if (egtRise < 60) { i = b; continue; }
+        const dur = R[d1].t - R[d0].t;
+        const slow = dur >= 45;
+        const cyls = [];
+        for (let c = 0; c < log.nEgt; c++){
+          const e = smooth(R.slice(a, w + 1).map(r => r.egt[c]), 2);
+          let pk = -1; for (let q = 0; q < e.length && R[a + q].t <= endT + 60; q++) if (e[q] != null && (pk < 0 || e[q] > e[pk])) pk = q;
+          if (pk < 0) { cyls.push(null); continue; }
+          const settledRows = R.slice(a, w + 1).filter(r => r.t >= endT + 60);
+          const settled = mean(settledRows.map(r => r.egt[c]));
+          const after = minOf(e.slice(pk));
+          cyls.push({ peak: e[pk], ff: ffS[a + pk], i: a + pk, settled, dropAfter: e[pk] - after, interior: slow && e[pk] - minOf(e.slice(0, pk + 1)) >= 20 && e[pk] - after >= 8 });
+        }
+        const settledFF = mean(R.slice(a, w + 1).filter(r => r.t >= endT + 60).map(r => r.ff));
+        pulls.push({ a, b, w, dur, slow, ffStart: ffS[a], ffEnd: ffS[b], settledFF, settledSec: R[w].t - endT, cyls, egtRise });
+        i = w;
+      }
+    }
+    // GAMI spread only from a slow sweep where every cylinder showed a clear peak
+    let sweep = null;
+    for (const p of pulls){
+      if (!p.slow) continue;
+      const good = p.cyls.filter(c => c && c.interior);
+      if (good.length >= log.nEgt){
+        const ffs = good.map(c => c.ff);
+        sweep = { a: p.a, b: p.w, cyls: p.cyls, spread: Math.max(...ffs) - Math.min(...ffs), richestPeakFF: Math.max(...ffs), drop: p.ffStart - p.ffEnd, pull: p };
+        break;
+      }
+    }
+    // ----- cruise: the longest steady stretch of level flight (altitude within 150 ft and fuel flow within 0.4 gph, 30-s blocks),
+    // after any mixture event has settled; falls back to the longest cruise segment, marked not steady -----
+    const steadyIn = (a, b) => {
+      const blocks = [];
+      for (let i = a; i <= b; ){
+        let j = i; while (j < b && R[j + 1].t - R[i].t < 30) j++;
+        blocks.push({ a: i, b: j, alt: mean(R.slice(i, j + 1).map(r => r.altB != null ? r.altB : r.altMSL)), ff: mean(R.slice(i, j + 1).map(r => r.ff)) });
+        i = j + 1;
+      }
+      let best = null;
+      for (let s0 = 0; s0 < blocks.length; s0++){
+        let aLo = Infinity, aHi = -Infinity, fLo = Infinity, fHi = -Infinity, e = s0 - 1;
+        for (let k = s0; k < blocks.length; k++){
+          const bl = blocks[k]; if (bl.alt == null || bl.ff == null) break;
+          const nLo = Math.min(aLo, bl.alt), nHi = Math.max(aHi, bl.alt), mLo = Math.min(fLo, bl.ff), mHi = Math.max(fHi, bl.ff);
+          if (nHi - nLo > 150 || mHi - mLo > 0.4) break;
+          aLo = nLo; aHi = nHi; fLo = mLo; fHi = mHi; e = k;
+        }
+        if (e >= s0){ const len = R[blocks[e].b].t - R[blocks[s0].a].t; if (!best || len > best.len) best = { a: blocks[s0].a, b: blocks[e].b, len }; }
+      }
+      return best;
+    };
+    let cruise = null, longest = null;
+    for (const s of segs){
+      if (s.p !== 'cruise') continue;
+      let a = s.a;
+      for (const p of pulls) if (p.b >= s.a && p.b < s.b) a = Math.max(a, p.b + 60);   // settled after the pull
+      if (a >= s.b) continue;
+      const len = R[s.b].t - R[a].t;
+      if (len >= 180 && (!longest || len > longest.len)) longest = { a, b: s.b, len, steady: false };
+      const st = steadyIn(a, s.b);
+      if (st && st.len >= 300 && (!cruise || st.len > cruise.len)) cruise = Object.assign(st, { steady: true });
+    }
+    if (!cruise) cruise = longest;
+    let cr = null;
+    if (cruise){
+      const rows = R.slice(cruise.a, cruise.b + 1);
+      cr = {
+        ff: mean(rows.map(r => r.ff)), rpm: mean(rows.map(r => r.rpm)), map: mean(rows.map(r => r.map)),
+        alt: mean(rows.map(r => r.altB != null ? r.altB : r.altMSL)), ias: mean(rows.map(r => r.ias)), gs: mean(rows.map(r => r.gs)),
+        oat: mean(rows.map(r => r.oat)),
+        pa: mean(rows.map(r => (r.altB != null && r.baro != null) ? r.altB + (29.92 - r.baro) * 1000 : null)),
+        egt: Array.from({ length: log.nEgt }, (_, c) => mean(rows.map(r => r.egt[c]))),
+        cht: Array.from({ length: log.nCht }, (_, c) => mean(rows.map(r => r.cht[c]))),
+        rows
+      };
+    }
+    // LOP state in cruise, per cylinder (needs a sweep): degrees below that cylinder's peak, lean or rich side by fuel flow
+    if (cr && cr.pa != null && cr.oat != null) cr.da = cr.pa + 120 * (cr.oat - (15 - 1.98 * cr.pa / 1000));
+    let lop = null, lopBasis = null;
+    if (sweep && cr){
+      lopBasis = 'sweep';
+      lop = sweep.cyls.map((c, k) => {
+        if (!c || cr.egt[k] == null) return null;
+        const side = cr.ff < c.ff - 0.05 ? 'LOP' : cr.ff > c.ff + 0.05 ? 'ROP' : 'peak';
+        return { side, deg: c.peak - cr.egt[k] };
+      });
+    } else if (cr){
+      // big pull: each cylinder's highest EGT during the pull is taken as at or just past its peak; cruise EGT below it at lower fuel flow reads as LOP
+      const p = pulls.filter(p => p.b <= cruise.a).pop();
+      if (p){
+        lopBasis = 'pull';
+        lop = p.cyls.map((c, k) => {
+          if (!c || cr.egt[k] == null) return null;
+          const deg = c.peak - cr.egt[k];
+          const side = deg >= 5 && cr.ff < c.ff ? 'LOP' : deg < -5 ? 'ROP' : 'peak';
+          return { side, deg };
+        });
+      }
+    }
+    const allLop = lop && lop.every(x => !x || x.side === 'LOP');
+    // percent power from fuel flow (lean of peak only)
+    const pctOf = ff => ff * S.k / S.hp * 100;
+    const bins = [{ lab: 'under 55%', lo: 0, hi: 55, s: 0 }, { lab: '55–65%', lo: 55, hi: 65, s: 0 }, { lab: '65–75%', lo: 65, hi: 75, s: 0 }, { lab: '75% and up', lo: 75, hi: 999, s: 0 }];
+    if (cr){ for (let i = cruise.a + 1; i <= cruise.b; i++){ const ff = R[i].ff; if (ff == null) continue; const p = pctOf(ff); const b = bins.find(b => p >= b.lo && p < b.hi); if (b) b.s += dt[i]; } }
+    // temperatures
+    const climbIdx = []; for (let i = 0; i < n; i++) if (ph[i] === 'climb') climbIdx.push(i);
+    const chtMax = Array.from({ length: log.nCht }, (_, c) => { let m = null, at = -1; for (let i = 0; i < n; i++){ const v = R[i].cht[c]; if (v != null && (m == null || v > m)) { m = v; at = i; } } return { v: m, at }; });
+    const chtClimb = Array.from({ length: log.nCht }, (_, c) => maxOf(climbIdx.map(i => R[i].cht[c])));
+    const chtOver = Array.from({ length: log.nCht }, (_, c) => { let s = 0; for (let i = 1; i < n; i++) if (R[i].cht[c] != null && R[i].cht[c] >= S.cht) s += dt[i]; return s; });
+    const egtMax = Array.from({ length: log.nEgt }, (_, c) => maxOf(R.map(r => r.egt[c])));
+    const airRows = toIdx >= 0 ? R.slice(toIdx, ldgIdx + 1) : [];
+    const oilTMax = maxOf(R.map(r => r.oilT));
+    const oilPMinAir = minOf(airRows.map(r => r.oilP));
+    const oilPMaxAll = maxOf(R.map(r => r.oilP));
+    return {
+      log, dt, ph, segs, per, legs, gal, dist, toIdx, ldgIdx, firstOn, lastOn, vsS, alt,
+      engSec: firstOn >= 0 ? R[lastOn].t - R[firstOn].t : 0,
+      airSec: toIdx >= 0 ? R[ldgIdx].t - R[toIdx].t : 0,
+      maxAlt: maxOf(airRows.map((r, i) => alt[toIdx + i])),
+      fqStart, fqEnd, sweep, pulls, cruise, cr, lop, lopBasis, allLop, bins, pctOf, chtMax, chtClimb, chtOver, egtMax, oilTMax, oilPMinAir, oilPMaxAll
+    };
+  }
+
+  // ---------- one compact record per flight, kept on the device for the many-flights views ----------
+  function utcOf(log, idx){
+    if (idx < 0 || !log.date) return null;
+    const r = log.rows[idx], m = /^([+-])(\d{1,2}):(\d{2})/.exec(log.utcOfs || '');
+    const ofs = m ? (m[1] === '-' ? -1 : 1) * ((+m[2]) * 60 + (+m[3])) : 0;
+    const [hh, mm, ss] = log.rows[0].clock.split(':').map(Number);
+    const base = Date.parse(log.date + 'T00:00:00Z') + ((hh * 3600 + mm * 60 + ss) - ofs * 60) * 1000;
+    return new Date(base + r.t * 1000).toISOString();
+  }
+  function summarize(A, file){
+    const L = A.log, R = L.rows, cr = A.cr;
+    const airGal = ['climb', 'cruise', 'descent'].reduce((s, k) => s + A.per[k].gal, 0);
+    const round = (v, d) => v == null || !isFinite(v) ? null : +v.toFixed(d == null ? 1 : d);
+    // headwind vs tailwind, second by second through every cruise segment (true airspeed minus ground speed)
+    let hwS = 0, twS = 0;
+    for (const s of A.segs) if (s.p === 'cruise') for (let i = s.a + 1; i <= s.b; i++){ const r = R[i]; if (r.tas == null || r.gs == null) continue; const d = r.tas - r.gs; if (d > 0) hwS += A.dt[i]; else if (d < 0) twS += A.dt[i]; }
+    return {
+      file, v: 4, windMin: [round(hwS / 60), round(twS / 60)], date: L.date, dep: L.dep, airframe: L.meta.airframe_name || '', sysId: L.meta.system_id || '',
+      takeoffUtc: utcOf(L, A.toIdx), landingUtc: utcOf(L, A.ldgIdx), startUtc: utcOf(L, A.firstOn),
+      engMin: round(A.engSec / 60), airMin: round(A.airSec / 60), gal: round(A.gal, 2), airGal: round(airGal, 2),
+      groundGal: round(A.gal - airGal, 2), fqStart: round(A.fqStart), fqEnd: round(A.fqEnd), dist: round(A.dist, 0), maxAlt: round(A.maxAlt, 0),
+      nCyl: Math.max(L.nCht, L.nEgt),
+      cruise: cr ? { min: round(A.cruise.len / 60), steady: !!A.cruise.steady, ff: round(cr.ff, 2), alt: round(cr.alt, 0), rpm: round(cr.rpm, 0), map: round(cr.map), ias: round(cr.ias, 0), gs: round(cr.gs, 0),
+        tas: round(mean(cr.rows.map(r => r.tas)), 0), pa: round(cr.pa, 0), da: round(cr.da, 0), hw: round(mean(cr.rows.map(r => (r.tas != null && r.gs != null) ? r.tas - r.gs : null))), oat: round(cr.oat, 0),
+        egt: cr.egt.map(v => round(v, 0)), cht: cr.cht.map(v => round(v, 0)) } : null,
+      pulls: A.pulls.map(p => ({ dur: p.dur, slow: p.slow, ff0: round(p.ffStart), ff1: round(p.ffEnd) })),
+      sweep: A.sweep ? { spread: round(A.sweep.spread, 2), pkFF: A.sweep.cyls.map(c => c && round(c.ff, 2)), pkE: A.sweep.cyls.map(c => c && round(c.peak, 0)) } : null,
+      lopBasis: A.lopBasis, lop: A.lop && A.lop.map(x => x && { s: x.side, d: round(x.deg, 0) }), allLop: !!A.allLop,
+      chtClimb: A.chtClimb.map(v => round(v, 0)), chtMax: A.chtMax.map(m => round(m.v, 0)), oilTMax: round(A.oilTMax, 0), oilPMinAir: round(A.oilPMinAir, 0),
+      per: Object.fromEntries(Object.entries(A.per).map(([k, v]) => [k, [round(v.sec / 60), round(v.gal, 2)]])),
+      legs: A.legs.map(g => ({ takeoffUtc: utcOf(L, g.a), landingUtc: utcOf(L, g.b), airMin: round(g.sec / 60), gal: round(g.gal, 2), dist: round(g.dist, 0), hw: round(g.hw), arrMin: round(g.arrSec / 60), arrOverMin: round(g.arrOverSec / 60) }))
+    };
+  }
+
+  // ---------- match flights to planned ForeFlight Flights: same aircraft, takeoff within 4 h of planned departure, departure airport preferred ----------
+  function matchPlans(flights, plans, tail){
+    // one entry per leg; the first leg of a log knows its departure airport from the file name
+    const legs = [];
+    flights.forEach(f => (f.legs || []).forEach((g, k) => legs.push({ key: f.file + '#' + k, f, g, k, dep: k === 0 ? f.dep : null })));
+    const pairs = [];
+    const want = String(tail || '').toUpperCase().trim();
+    plans.forEach((p, pi) => {
+      if (want && String(p.tail || '').toUpperCase() !== want) return;
+      const pd = Date.parse(p.depUtc);
+      legs.forEach((L, li) => {
+        if (!L.g.takeoffUtc || !isFinite(pd)) return;
+        const dt = Math.abs(Date.parse(L.g.takeoffUtc) - pd) / 60000;
+        if (dt > (p.dayOnly ? 840 : 240)) return;
+        const sameFrom = L.dep && p.from && (L.dep === p.from || 'K' + L.dep === p.from || L.dep === 'K' + p.from);
+        const lenMiss = p.eteSec ? Math.abs(L.g.airMin - p.eteSec / 60) / Math.max(20, p.eteSec / 60) * 60 : 0;
+        pairs.push({ li, pi, score: dt + lenMiss + (sameFrom ? 0 : (L.dep ? 180 : 45)) });
+      });
+    });
+    pairs.sort((a, b) => a.score - b.score);
+    const usedL = new Set(), usedP = new Set(), out = new Map();
+    for (const q of pairs){
+      if (usedL.has(q.li) || usedP.has(q.pi)) continue;
+      usedL.add(q.li); usedP.add(q.pi); out.set(legs[q.li].key, plans[q.pi]);
+    }
+    return { legs, byKey: out };
+  }
+
+  // ---------- rendering ----------
+  const tile = (k, v, u, s, cls) => '<div class="tile"><div class="k">' + k + '</div><div class="v ' + (cls || '') + '">' + v + (u ? '<span class="u">' + u + '</span>' : '') + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>';
+  const cylDot = c => '<span class="cyl" style="background:' + CYL_COLORS[c] + '"></span>';
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const pct = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(0) + '%';
+  const sgnMin = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(0) + ' min';
+
+  let FL = [];            // stored summaries (plus the example, never stored)
+  let PLANS = [];         // plan file entries
+  let period = null, fromDate = '', toDate = '';
+  // remembered on this device: period and dates, the panel DA, chart options
+  let EXAMPLE = false;
+  const UKEY = 'g1000Debrief.ui.v1';
+  let uiLoaded = false;
+  function loadUI(){ try { const u = JSON.parse(localStorage.getItem(UKEY)); if (u){ period = u.period || null; fromDate = u.from || ''; toDate = u.to || ''; if (u.daIn != null) $('daIn').value = u.daIn; if (u.dots != null) $('showDots').checked = !!u.dots; if (u.light != null) $('lightPng').checked = !!u.light; } } catch (e) {} uiLoaded = true; }
+  function saveUI(){ if (!uiLoaded || EXAMPLE) return; try { localStorage.setItem(UKEY, JSON.stringify({ period, from: fromDate, to: toDate, daIn: $('daIn').value, dots: $('showDots').checked, light: $('lightPng').checked })); } catch (e) {} }
+  const sessionFiles = new Map();   // file name -> File chosen this visit, for the detail view
+  const dayOf = f => (f.takeoffUtc || f.startUtc || (f.date ? f.date + 'T12:00:00Z' : '')).slice(0, 10);
+  const ms = f => Date.parse(f.takeoffUtc || f.startUtc || (f.date + 'T12:00:00Z'));
+  const medianOf = a => median(a.filter(v => v != null && isFinite(v)));
+  const pctile = (a, p) => { const b = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(p * b.length))] : null; };
+  const mode = a => { const m = new Map(); a.forEach(v => m.set(v, (m.get(v) || 0) + 1)); let best = null, n = 0; m.forEach((c, v) => { if (c > n) { n = c; best = v; } }); return { v: best, n }; };
+  const dmy = t => fmtDate(new Date(t).toISOString().slice(0, 10));
+
+  function inPeriod(){
+    const fl = FL.filter(f => f.airMin >= 5).sort((a, b) => ms(b) - ms(a));
+    if (fromDate || toDate) return fl.filter(f => (!fromDate || dayOf(f) >= fromDate) && (!toDate || dayOf(f) <= toDate));
+    if (period === 'last') return fl.slice(0, 1);
+    if (period === 'all' || !fl.length) return fl;
+    const cut = ms(fl[0]) - (+period) * 86400000;
+    return fl.filter(f => ms(f) >= cut);
+  }
+
+  // ---------- dates typed as dd-mmm-yyyy (yyyy-mm-dd also accepted) ----------
+  const MON3 = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  function parseDay(s){
+    s = String(s || '').trim(); if (!s) return '';
+    let m = /^(\d{1,2})[-\s\/]([A-Za-z]{3})[A-Za-z]*[-\s\/](\d{4})$/.exec(s);
+    if (m){ const mo = MON3.indexOf(m[2].toLowerCase()); if (mo < 0) return null; const d = m[3] + '-' + String(mo + 1).padStart(2, '0') + '-' + m[1].padStart(2, '0'); return isNaN(Date.parse(d)) ? null : d; }
+    m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if (m && !isNaN(Date.parse(s))) return s;
+    return null;
+  }
+  const isoDay = t => new Date(t).toISOString().slice(0, 10);
+  // the date range the period stands for, for the ForeFlight request
+  function periodRange(){
+    if (fromDate || toDate) return { from: fromDate, to: toDate };
+    const fl = FL.filter(f => f.airMin >= 5).sort((a, b) => ms(b) - ms(a));
+    const today = isoDay(Date.now());
+    if (period === 'last') return fl.length ? { from: dayOf(fl[0]), to: dayOf(fl[0]) } : { from: '', to: today };
+    if (period === 'all' || period == null) return { from: fl.length ? dayOf(fl[fl.length - 1]) : '', to: today };
+    const anchor = fl.length ? Math.max(ms(fl[0]), Date.now()) : Date.now();
+    return { from: isoDay(anchor - (+period) * 86400000), to: isoDay(anchor) };
+  }
+  function renderReq(){
+    const r = periodRange(), tail = S.tail || 'my aircraft';
+    const when = r.from && r.to ? (r.from === r.to ? 'departing on ' + fmtDate(r.from) : 'departing ' + fmtDate(r.from) + ' to ' + fmtDate(r.to)) : r.to ? 'departing up to ' + fmtDate(r.to) : 'departing from ' + fmtDate(r.from);
+    $('ffReq').textContent =
+      'Using my ForeFlight connector, make a plan file for the app “Calibrating your Plan to Actual Flight Data”. Use my saved ForeFlight Flights for ' + tail + ', ' + when + '.\n\n' +
+      'For each flight: tail, from, to, depUtc (planned departure, ISO UTC), eteSec (the saved flight time in seconds), fuelDest and fuelTaxi (gallons). Then run calculate_route_performance on each saved flight_plan_id and add distNm (summary.distance_nm) and tasKt: the cruise true airspeed, distance-weighted over the path legs at the highest altitude, not average_true_airspeed_kt (that one includes climb and descent). Leave out the recalculated time, fuel and wind; they use today’s weather.\n\n' +
+      'Add an "aircraft" block from list_aircraft: tail, name, engine. Save it as a JSON file shaped {"kind":"plan-vs-actual-plans","version":1,"aircraft":{...},"plans":[...]} and give me the file to download. Just make the file; no analysis needed.';
+  }
+
+  function renderAll(){
+    renderReq(); saveUI();
+    document.querySelectorAll('#period button').forEach(b => b.classList.toggle('on', !fromDate && !toDate && b.dataset.p === String(period)));
+    $('from').value = fromDate ? fmtDate(fromDate) : ''; $('to').value = toDate ? fmtDate(toDate) : '';
+    const all = FL.filter(f => f.airMin >= 5);
+    $('results').classList.toggle('hidden', !all.length);
+    $('sumTiles').classList.toggle('hidden', !all.length);
+    if (!all.length) return;
+    const fl = inPeriod();
+    const hrs = fl.reduce((s, f) => s + f.airMin, 0) / 60, gal = fl.reduce((s, f) => s + f.gal, 0), nm = fl.reduce((s, f) => s + (f.dist || 0), 0);
+    const span = fl.length ? dmy(ms(fl[fl.length - 1])) + (fl.length > 1 ? ' to ' + dmy(ms(fl[0])) : '') : '—';
+    $('sumTiles').innerHTML =
+      tile('Flights', fl.length, '', span) +
+      tile('Flight time', hrs.toFixed(1), 'h', 'takeoff to landing') +
+      tile('Fuel burned', f0(gal), 'gal', 'fuel flow, start to shutdown', 'fuel') +
+      tile('Distance', f0(nm), 'NM', 'along the track');
+    renderPlans(fl); renderWind(fl); renderDA(fl);
+  }
+
+  let lastMatch = null;
+  const r05 = v => Math.round(v * 2) / 2;
+  const sgnP = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
+  function renderPlans(fl){
+    const el = $('planBlock');
+    if (!PLANS.length){ el.innerHTML = '<p class="note">Load your ForeFlight plans in step 3 to calibrate against them.</p>'; lastMatch = null; return; }
+    const m = matchPlans(fl, PLANS, S.tail);
+    lastMatch = m;
+    const rows = [];
+    for (const L of m.legs){
+      const p = m.byKey.get(L.key); if (!p || !p.eteSec || !p.fuelDest) continue;
+      const tr = L.g.airMin / (p.eteSec / 60), fr = L.g.gal / p.fuelDest;
+      rows.push({ L, p, tr, fr, over: L.g.airMin - p.eteSec / 60, odd: tr < 0.6 || tr > 1.6 });
+    }
+    const good = rows.filter(r => !r.odd);
+    const legsN = m.legs.length;
+    if (!good.length){
+      el.innerHTML = '<p class="note warn">None of the ' + legsN + ' legs in this period matched a planned flight' + (S.tail ? ' for ' + esc(S.tail) : '') + '. <span class="src">Matching needs the same tail number (set it in step 1) and a planned departure within 4 hours of the takeoff (14 hours when the plan has a date but no time).</span></p>';
+      return;
+    }
+    const tR = medianOf(good.map(r => r.tr)), fR = medianOf(good.map(r => r.fr)), bR = medianOf(good.map(r => r.fr / r.tr));
+    const dMin = medianOf(good.map(r => r.over)), p80 = pctile(good.map(r => r.over), 0.8);
+    const dGal = medianOf(good.map(r => r.L.g.gal - r.p.fuelDest)), g80 = pctile(good.map(r => r.L.g.gal - r.p.fuelDest), 0.8);
+    const taxi = medianOf(good.map(r => r.L.f.groundGal)), taxiPlan = medianOf(good.map(r => r.p.fuelTaxi));
+    let h = '<div class="tiles">' +
+      tile('Legs matched', good.length, '', 'of ' + legsN + ' in the period' + (rows.length > good.length ? '; ' + (rows.length - good.length) + ' flown differently set aside' : '')) +
+      tile('Flight time vs. ETE', pct(tR - 1), '', 'median, ' + sgnMin(dMin) + ' per leg', Math.abs(tR - 1) < 0.03 ? 'ok' : 'amb') +
+      tile('Fuel vs. plan', pct(fR - 1), '', 'airborne, median ' + (dGal >= 0 ? '+' : '−') + Math.abs(dGal).toFixed(1) + ' gal per leg', Math.abs(fR - 1) < 0.03 ? 'ok' : 'amb') +
+      tile('Fuel per minute vs. plan', pct(bR - 1), '', 'airborne burn rate', Math.abs(bR - 1) < 0.03 ? 'ok' : 'amb') +
+      (taxi != null ? tile('Ground fuel', f1(taxi), 'gal', 'median start, taxi, run-up and taxi-in' + (taxiPlan != null ? '; plan ' + f1(taxiPlan) : ''), 'fuel') : '') +
+      '</div>';
+
+    // optional split: planned distance and TAS in the plan file
+    // a planned distance only counts if the saved ETE could have been flown over it: recomputed routes can differ
+    // from the one ForeFlight timed (procedures and charts change), which shows up as an impossible implied wind
+    const sp0 = good.filter(r => r.p.distNm > 0 && r.p.tasKt > 0);
+    const sp = sp0.filter(r => Math.abs(r.p.tasKt - r.p.distNm / (r.p.eteSec / 3600)) <= 25);
+    let split = null;
+    if (sp.length >= 5){
+      const dist = sp.filter(r => r.L.g.dist > 0).map(r => r.L.g.dist / r.p.distNm - 1);
+      const tas = sp.filter(r => r.L.f.legs && r.L.f.legs.length === 1 && r.L.f.cruise && r.L.f.cruise.tas).map(r => ({ d: r.L.f.cruise.tas - r.p.tasKt, q: r.L.f.cruise.tas / r.p.tasKt }));
+      const wind = sp.filter(r => r.L.g.hw != null && r.p.hwKt != null).map(r => r.L.g.hw - r.p.hwKt);
+      split = { n: sp.length, off: sp0.length - sp.length, dist: medianOf(dist), tasD: medianOf(tas.map(x => x.d)), tasQ: medianOf(tas.map(x => x.q)), nT: tas.length, wind: medianOf(wind), nW: wind.length, hwAct: medianOf(sp.map(r => r.L.g.hw)) };
+    }
+
+    // what to change
+    const nf = r05(((1 + S.biasF / 100) * bR - 1) * 100);
+    let rec = '<div class="rec"><h4>What to change in your planning</h4><table>';
+    rec += '<tr><td>ForeFlight fuel flow bias <span class="src">(performance profile)</span></td><td class="v">' + (Math.abs(bR - 1) < 0.02 ? 'keep <b>' + sgnP(S.biasF) + '</b>' : sgnP(S.biasF) + ' → <b>' + sgnP(nf) + '</b>') + '</td></tr>';
+    if (split && split.nT >= 5){
+      const ns = r05(((1 + S.biasS / 100) * split.tasQ - 1) * 100);
+      rec += '<tr><td>ForeFlight speed bias <span class="src">(cruise TAS ' + sgn(split.tasD) + ' kt vs. plan' + (split.tasQ > 1.015 && tR > 1.03 ? '; raising it shortens ETEs, so the time to add grows by about as much' : '') + ')</span></td><td class="v">' + (Math.abs(split.tasQ - 1) < 0.015 ? 'keep <b>' + sgnP(S.biasS) + '</b>' : sgnP(S.biasS) + ' → <b>' + sgnP(ns) + '</b>') + '</td></tr>';
+    } else rec += '<tr><td>ForeFlight speed bias</td><td class="v">needs planned TAS<br><span class="src">(see step 3)</span></td></tr>';
+    rec += '<tr><td>Time to add to ETE, per leg <span class="src">(you add ' + S.arr + ' min)</span></td><td class="v"><b>' + Math.max(0, Math.ceil(dMin)) + ' min</b> median<br><span class="src">' + Math.max(0, Math.ceil(p80)) + ' min covers 4 legs in 5</span></td></tr>';
+    rec += '<tr><td>Fuel beyond ForeFlight’s fuel to destination</td><td class="v"><b>' + (dGal >= 0 ? '+' : '−') + Math.abs(dGal).toFixed(1) + ' gal</b> median<br><span class="src">' + (g80 >= 0 ? '+' : '−') + Math.abs(g80).toFixed(1) + ' gal covers 4 legs in 5</span></td></tr>';
+    rec += '</table></div>';
+    h += rec;
+
+    let msg;
+    if (Math.abs(bR - 1) < 0.03 && Math.abs(tR - 1) >= 0.03) msg = 'Your fuel per minute matches ForeFlight within ' + Math.abs((bR - 1) * 100).toFixed(0) + '%, so its fuel-flow numbers are right. The extra fuel comes from extra time: legs ran ' + pct(tR - 1) + ' against ETE. A fuel bias wouldn’t fix that; time is the thing to plan for.';
+    else if (Math.abs(bR - 1) >= 0.03) msg = 'Per minute in the air you burn ' + pct(bR - 1) + ' against what ForeFlight planned. That’s what the fuel flow bias adjusts.' + (Math.abs(tR - 1) >= 0.03 ? ' Flight time also ran ' + pct(tR - 1) + ' against ETE.' : '');
+    else msg = 'Time and fuel both came within 3% of your plans.';
+    h += '<p class="note">' + msg + ' <span class="src">Basis: calculated, medians over ' + good.length + ' matched legs; airborne fuel (takeoff to landing, from the fuel-flow totalizer) against ForeFlight’s fuel to destination, flight time against its ETE. The suggested bias scales your current one by the burn-rate difference; it covers climb and descent too, so treat it as a close estimate.</span></p>';
+    if (split){
+      h += '<p class="note">Where the time went, median over ' + split.n + ' legs with planned distance and TAS: ' +
+        'distance flown <b>' + (split.dist != null ? pct(split.dist) : '—') + '</b> vs. planned' +
+        (split.nT ? ', cruise TAS <b>' + sgn(split.tasD) + ' kt</b>' : '') +
+        (split.nW >= 5 ? ', headwind <b>' + sgn(split.wind) + ' kt</b> vs. forecast' : '') + '. ' +
+        (split.tasD > 1 && tR > 1.03 ? 'Cruise ran faster than planned, so the extra time comes from the rest: climb, descent, vectors and approaches, and winds that differed from the forecast (actual median headwind in cruise ' + sgn(split.hwAct) + ' kt). ' : '') +
+        '<span class="src">Basis: calculated; distance along the GPS track, takeoff to landing, against the planned route; TAS from the steady cruise stretch (single-leg logs only) against ForeFlight’s cruise TAS at the planned altitude, so part of a difference can be altitude.' + (split.off ? ' ' + split.off + ' leg' + (split.off === 1 ? '' : 's') + ' left out: the recomputed route no longer fits the saved ETE (a procedure or route changed since planning).' : '') + (split.nW < 5 ? ' The forecast wind isn’t saved with ForeFlight Flights, so the wind part can’t be split out.' : '') + '</span></p>';
+    } else if (good.length){
+      h += '<p class="note"><span class="src">Add planned distance and TAS to the plan file to split the extra time into routing, speed and wind.</span></p>';
+    }
+    const arr = good.map(r => r.L.g.arrOverMin).filter(v => v != null);
+    if (arr.length >= 3){
+      h += '<p class="note">Of that, arrival (10 NM out to touchdown) took a median <b>' + medianOf(arr).toFixed(1) + ' min</b> more than a straight-in at your groundspeed at 10 NM (10th–90th percentile ' + pctile(arr, 0.1).toFixed(1) + ' to ' + pctile(arr, 0.9).toFixed(1) + '). <span class="src">Basis: calculated from the GPS track of ' + arr.length + ' matched legs. ForeFlight’s ETE runs to the airport, not through a pattern or an approach.</span></p>';
+    }
+    h += '<div class="chart" id="chHistT"></div><div class="chart" id="chHistF"></div>';
+    h += '<details class="settings"><summary>Matched legs (' + rows.length + ')</summary><div class="tbl-wrap"><table class="res"><tr><th>Date</th><th>Plan</th><th>ETE</th><th>Flown</th><th>Δ</th><th>Plan gal</th><th>Burned</th><th>Δ</th><th>Head­wind</th></tr>' +
+      rows.slice().sort((a, b) => Date.parse(b.L.g.takeoffUtc) - Date.parse(a.L.g.takeoffUtc)).map(r =>
+        '<tr' + (r.odd ? ' title="Flown differently from the plan (time more than 60% off), left out of the medians"' : '') + '><td class="txt' + (r.odd ? ' dim' : '') + '">' + dmy(Date.parse(r.L.g.takeoffUtc)) + '</td><td class="txt' + (r.odd ? ' dim' : '') + '">' + esc(r.p.from) + '→' + esc(r.p.to) + (r.odd ? ' <span class="pill">set aside</span>' : '') + '</td>' +
+        '<td>' + hmm(r.p.eteSec) + '</td><td>' + hmm(r.L.g.airMin * 60) + '</td><td class="' + (r.tr > 1.05 ? 'amb' : '') + '">' + sgnMin(r.over).replace(' min', '') + '</td>' +
+        '<td class="fuelc">' + f1(r.p.fuelDest) + '</td><td class="fuelc">' + f1(r.L.g.gal) + '</td><td class="' + (r.fr > 1.05 ? 'amb' : '') + '">' + sgn(r.L.g.gal - r.p.fuelDest) + '</td><td>' + (r.L.g.hw != null ? f0(r.L.g.hw) : '—') + '</td></tr>').join('') +
+      '</table></div><p class="note"><span class="src">Headwind in knots, true airspeed minus ground speed in level flight (negative is a tailwind). Δ in minutes and gallons.</span></p></details>';
+    el.innerHTML = h;
+    // both histograms on one scale so 1.00 lines up
+    const H = { lo: 0.7, hi: 1.5, step: 0.025 };
+    histChart($('chHistT'), good.map(r => r.tr), Object.assign({ title: 'Flight time ÷ ETE (1.00 = on plan)', color: '#f5a623' }, H));
+    histChart($('chHistF'), good.map(r => r.fr / r.tr), Object.assign({ title: 'Fuel per minute ÷ plan (1.00 = on plan)', color: '#4d94f0' }, H));
+  }
+
+  // ---------- headwind vs tailwind share of cruise time ----------
+  function renderWind(fl){
+    const el = $('windBlock');
+    let h = 0, t = 0, nExact = 0, nEst = 0;
+    for (const f of fl){
+      if (f.windMin && (f.windMin[0] || f.windMin[1])){ h += f.windMin[0]; t += f.windMin[1]; nExact++; }
+      else if (f.cruise && f.cruise.hw != null && f.cruise.min){ if (f.cruise.hw > 0) h += f.cruise.min; else t += f.cruise.min; nEst++; }
+    }
+    if (h + t < 10){ el.innerHTML = '<p class="note">Not enough cruise time in this period.</p>'; return; }
+    const share = h / (h + t);
+    const hwMed = medianOf(fl.filter(f => f.cruise).map(f => f.cruise.hw));
+    const netHead = fl.filter(f => f.cruise && f.cruise.hw != null), nHead = netHead.filter(f => f.cruise.hw > 0).length;
+    const R = 56, C = 66, a = share * 2 * Math.PI, x = C + R * Math.sin(a), y = C - R * Math.cos(a);
+    let svg = '<svg viewBox="0 0 132 132" role="img" aria-label="Headwind ' + Math.round(share * 100) + '% of cruise time">';
+    if (share >= 0.999 || share <= 0.001) svg += '<circle cx="66" cy="66" r="56" fill="' + (share > 0.5 ? '#f5a623' : '#3fa7a0') + '"/>';
+    else {
+      svg += '<path d="M66 66 L66 10 A56 56 0 ' + (share > 0.5 ? 1 : 0) + ' 1 ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' Z" fill="#f5a623"/>';
+      svg += '<path d="M66 66 L' + x.toFixed(2) + ' ' + y.toFixed(2) + ' A56 56 0 ' + (share > 0.5 ? 0 : 1) + ' 1 66 10 Z" fill="#3fa7a0"/>';
+    }
+    svg += '<circle cx="66" cy="66" r="30" fill="#1b222c"/><text x="66" y="71" text-anchor="middle" style="font:500 16px \'IBM Plex Mono\',monospace;fill:#e7e4dc">' + Math.round(share * 100) + '%</text></svg>';
+    el.innerHTML = '<div class="pie">' + svg + '<div class="pl">' +
+      '<span style="color:var(--amber)">■</span> Headwind <b style="color:var(--text-primary)">' + Math.round(share * 100) + '%</b> of cruise time (' + (h / 60).toFixed(1) + ' h)<br>' +
+      '<span style="color:var(--teal)">■</span> Tailwind <b style="color:var(--text-primary)">' + Math.round((1 - share) * 100) + '%</b> (' + (t / 60).toFixed(1) + ' h)<br>' +
+      (hwMed != null ? 'Median headwind component in cruise: <b style="color:var(--text-primary)">' + sgn(hwMed) + ' kt</b>; net headwind on ' + nHead + ' of ' + netHead.length + ' flights.' : '') +
+      '</div></div>' +
+      '<p class="note"><span class="src">Basis: calculated, true airspeed minus ground speed for every second of level cruise' + (nEst ? '; ' + nEst + ' flight' + (nEst === 1 ? '' : 's') + ' stored by an earlier version counted whole by their average (choose those logs again for the exact split)' : '') + '. For comparison, a Savvy analysis of about 3,500 Cessna 182 flights found median groundspeed 7.5 kt below median TAS in cruise (Mike Busch, AOPA Pilot, Jan-2017).</span></p>';
+  }
+
+  // ---------- histogram (plain SVG) ----------
+  function histChart(el, vals, o){
+    vals = vals.filter(v => v != null && isFinite(v));
+    if (!vals.length){ el.innerHTML = ''; return; }
+    const W = Math.max(300, el.clientWidth || 600), H = 150, pad = { l: 34, r: 18, t: 8, b: 22 };
+    const nb = Math.round((o.hi - o.lo) / o.step), counts = new Array(nb).fill(0);
+    vals.forEach(v => { let i = Math.floor((Math.min(Math.max(v, o.lo), o.hi - 1e-9) - o.lo) / o.step); counts[i]++; });
+    const cmax = Math.max(...counts), bw = (W - pad.l - pad.r) / nb;
+    const X = v => pad.l + (v - o.lo) / (o.hi - o.lo) * (W - pad.l - pad.r), Y = c => pad.t + (1 - c / cmax) * (H - pad.t - pad.b);
+    let svg = '<svg xmlns="' + NS + '" viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '">';
+    for (const c of niceTicks(0, cmax, 3)) if (c === Math.round(c)) svg += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(c) + '" y2="' + Y(c) + '" stroke="#2a323f"/><text x="' + (pad.l - 5) + '" y="' + (Y(c) + 3.5) + '" text-anchor="end">' + c + '</text>';
+    counts.forEach((c, i) => { if (c) svg += '<rect x="' + (pad.l + i * bw + 1).toFixed(1) + '" y="' + Y(c).toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + (H - pad.b - Y(c)).toFixed(1) + '" fill="' + o.color + '" fill-opacity="0.85"><title>' + (o.lo + i * o.step).toFixed(2) + '–' + (o.lo + (i + 1) * o.step).toFixed(2) + ': ' + c + '</title></rect>'; });
+    const tick = o.step * Math.max(1, Math.round(0.1 / o.step));
+    for (let v = o.lo; v <= o.hi + 1e-9; v += tick) svg += '<text x="' + X(v) + '" y="' + (H - 6) + '" text-anchor="middle">' + v.toFixed(2) + '</text>';
+    svg += '<line x1="' + X(1) + '" x2="' + X(1) + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="#e0705f" stroke-dasharray="4 4"/>';
+    const md = median(vals);
+    svg += '<line x1="' + X(md) + '" x2="' + X(md) + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="#e7e4dc" stroke-width="1.5"/></svg>';
+    el.innerHTML = '<div class="ctitle"><span>' + o.title + '</span><span class="readout">median ' + md.toFixed(2) + ' · ' + vals.length + ' legs</span></div>' + svg;
+  }
+
+  // ---------- configuration periods and the reference baseline ----------
+  let REF = [];   // [{date, da, ff, tas}]
+  const RKEY = 'g1000Debrief.ref.v1';
+  function periods(){
+    return String(S.periods || '').split(/\n/).map(l => l.trim()).map(l => { const m = /^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(l); return m ? { from: m[1], label: m[2].replace(/\bexclude\b/i, '').trim() || m[1], exclude: /\bexclude\b/i.test(m[2]) } : null; }).filter(Boolean).sort((a, b) => a.from < b.from ? -1 : 1);
+  }
+  function periodOf(day){ const ps = periods(); let p = null; for (const q of ps) if (q.from <= day) p = q; return p; }
+  const excluded = day => { const p = periodOf(day); return !!(p && p.exclude); };
+  function parseRefCsv(text){
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    const head = lines.shift().toLowerCase().split(/[,;\t]/).map(h => h.trim());
+    const ix = k => { const e = head.indexOf(k); return e >= 0 ? e : head.findIndex(h => h.startsWith(k + ' ') || h.startsWith(k + '(')); };
+    const iD = ix('date'), iA = ix('da'), iF = ix('ff'), iT = ix('tas');
+    if (iA < 0 || (iF < 0 && iT < 0)) throw new Error('The baseline file needs columns named da and ff and/or tas (and date to sort it into periods).');
+    const out = [];
+    for (const l of lines){
+      const c = l.split(/[,;\t]/).map(x => x.trim());
+      const da = Number(String(c[iA]).replace(/,/g, '')); if (!isFinite(da)) continue;
+      let d = iD >= 0 ? c[iD] : '';
+      const m = /^(\d{1,2})-(\w{3})-(\d{4})$/.exec(d); if (m){ const mo = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].toLowerCase()) + 1; d = m[3] + '-' + String(mo).padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
+      out.push({ date: d, da, ff: iF >= 0 && c[iF] !== '' ? Number(c[iF]) : null, tas: iT >= 0 && c[iT] !== '' ? Number(c[iT]) : null });
+    }
+    return out;
+  }
+  function fitPoly(xs, ys, deg){   // least squares, deg 1 or 2
+    const n = deg + 1, M = Array.from({ length: n }, () => new Array(n + 1).fill(0));
+    xs.forEach((x, i) => { const p = []; for (let k = 0; k < n; k++) p.push(Math.pow(x, k)); for (let r = 0; r < n; r++){ for (let c = 0; c < n; c++) M[r][c] += p[r] * p[c]; M[r][n] += p[r] * ys[i]; } });
+    for (let c = 0; c < n; c++){ let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r; [M[c], M[piv]] = [M[piv], M[c]]; for (let r = 0; r < n; r++) if (r !== c){ const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } }
+    const co = M.map((r, i) => r[n] / r[i]);
+    return x => co.reduce((s, c, k) => s + c * Math.pow(x, k), 0);
+  }
+
+  // ---------- charts (plain SVG, no libraries) ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  function niceTicks(lo, hi, count){
+    const span = hi - lo || 1, raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || mag * 10;
+    const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+    return out;
+  }
+  // ---------- expected performance vs. density altitude ----------
+  let DAX = null;   // current expected curves, for the panel readout and the saved picture
+  function currentConfig(){ const ps = periods().filter(p => !p.exclude); return ps.length ? ps[ps.length - 1] : null; }
+  const lopFilter = pts => {
+    if (pts.length < 8) return pts;
+    const f = fitPoly(pts.map(p => p.da / 1000), pts.map(p => p.ff), 1);
+    const res = pts.map(p => p.ff - f(p.da / 1000)), sd = Math.sqrt(res.reduce((s, r) => s + r * r, 0) / res.length);
+    return pts.filter((p, i) => Math.abs(res[i]) <= 2.5 * sd);
+  };
+  const cruisePt = f => ({ da: f.cruise.da, ff: f.cruise.ff, tas: f.cruise.tas, day: dayOf(f) });
+  function renderDA(fl){
+    const el = $('daBlock');
+    const cur = currentConfig();
+    const inCur = day => !(day && excluded(day)) && (!cur || !day || day >= cur.from);
+    const ok = f => f.cruise && f.cruise.da != null && f.cruise.steady && f.cruise.ff && f.cruise.tas;
+    const logsCur = lopFilter(FL.filter(f => ok(f) && inCur(dayOf(f))).map(cruisePt));
+    const refCur = REF.filter(r => inCur(r.date));
+    const expFF = refCur.filter(r => r.ff != null).map(r => ({ da: r.da, y: r.ff })).concat(logsCur.map(p => ({ da: p.da, y: p.ff })));
+    const expT = refCur.filter(r => r.tas != null).map(r => ({ da: r.da, y: r.tas })).concat(logsCur.map(p => ({ da: p.da, y: p.tas })));
+    const dots = lopFilter(fl.filter(f => ok(f) && !excluded(dayOf(f))).map(cruisePt));
+    if (expFF.length < 5 || expT.length < 6){
+      DAX = null;
+      el.innerHTML = '<p class="note">Not enough steady lean-of-peak cruise stretches in the current configuration to draw expected curves (needs 6). Load more logs, or a reference baseline.</p>';
+      $('chDaFf').innerHTML = $('chDaTas').innerHTML = ''; $('daOut').textContent = ''; return;
+    }
+    const lineFF = fitPoly(expFF.map(p => p.da / 1000), expFF.map(p => p.y), 1);
+    const curveT = fitPoly(expT.map(p => p.da / 1000), expT.map(p => p.y), 2);
+    const all = expFF.map(p => p.da).concat(expT.map(p => p.da));
+    const lo = Math.min(...all), hi = Math.max(...all);
+    const days = refCur.map(r => r.date).concat(logsCur.map(p => p.day)).filter(Boolean).sort();
+    DAX = { lineFF, curveT, lo, hi, nRef: refCur.length, nLog: logsCur.length, cur, from: days[0], to: days[days.length - 1], dots };
+    const dF = dots.length ? medianOf(dots.map(p => p.ff - lineFF(p.da / 1000))) : null;
+    const dT = dots.length ? medianOf(dots.map(p => p.tas - curveT(p.da / 1000))) : null;
+    const ktPerGph = S.k * 0.35, dTadj = dT != null ? dT - dF * ktPerGph : null;
+    let h = '<div class="tiles">' +
+      tile('Expected curves from', refCur.length + logsCur.length, 'pts', (refCur.length ? refCur.length + ' reference + ' : '') + logsCur.length + ' from logs' + (cur ? ', since ' + fmtDate(cur.from) : '')) +
+      (dots.length ? tile('Fuel flow vs. expected', (dF >= 0 ? '+' : '−') + Math.abs(dF).toFixed(2), 'gph', 'median, ' + dots.length + ' flights this period', 'fuel') : '') +
+      (dots.length ? tile('TAS vs. expected', sgn(dT), 'kt', 'median at the same density altitude') : '') +
+      (dots.length ? tile('TAS for that fuel flow', sgn(dTadj), 'kt', 'after allowing for the fuel flow difference', Math.abs(dTadj) <= 2 ? 'ok' : 'amb') : '') +
+      '</div>';
+    if (dots.length){
+      let v;
+      if (Math.abs(dF) <= 0.25 && Math.abs(dTadj) <= 2) v = '<p class="note good"><b>On the numbers.</b> At the density altitudes you flew, fuel flow and TAS came out where your airplane’s own record says they should.';
+      else {
+        const bits = [];
+        if (dF < -0.25) bits.push('fuel flow ran ' + Math.abs(dF).toFixed(1) + ' gph under expected (less power: partial throttle, or leaned deeper than usual)');
+        if (dF > 0.25) bits.push('fuel flow ran ' + dF.toFixed(1) + ' gph over expected (richer than usual, or not fully lean of peak)');
+        if (dTadj < -2) bits.push('TAS ran ' + Math.abs(dTadj).toFixed(1) + ' kt slow for the fuel flow (worth a look if it persists: rigging, fairings and seals, prop, or the airspeed and OAT sensing)');
+        if (dTadj > 2) bits.push('TAS ran ' + dTadj.toFixed(1) + ' kt fast for the fuel flow (often lighter loads or smooth air)');
+        v = '<p class="note warn"><b>Off the numbers.</b> ' + bits.join('; ').replace(/^./, c => c.toUpperCase()) + '.';
+      }
+      h += v + ' <span class="src">Basis: calculated against the expected curves. Lean of peak, power follows fuel flow: hp ≈ gph × ' + S.k + ', and near cruise 1 hp is worth about 0.35 kt (speed rises with roughly the cube root of power), so 1 gph ≈ ' + ktPerGph.toFixed(1) + ' kt. A rough estimate, not measured.</span></p>';
+    }
+    const ps = periods(); if (ps.length) h += '<p class="note"><span class="src">Configuration periods: ' + ps.map(p => fmtDate(p.from) + ' ' + esc(p.label) + (p.exclude ? ' (left out)' : '')).join(' · ') + '. Expected curves use ' + (cur ? 'the current one, since ' + fmtDate(cur.from) : 'all data') + '.</span></p>';
+    el.innerHTML = h;
+    drawDA();
+  }
+  // gridded chart: x every 500 ft (labels every 1,000), y every yStep; the expected curve over the data range only
+  const THEMES = {
+    dark: { bg: '#1b222c', minor: '#2a323f', major: '#3f4a5b', text: '#8b93a1', title: '#e7e4dc', mark: '#e7e4dc' },
+    light: { bg: '#ffffff', minor: '#e3e6ea', major: '#b8bec7', text: '#4a5260', title: '#10141a', mark: '#10141a' }
+  };
+  function daSvg(o, W, H, th, standalone){
+    const pad = { l: 46, r: standalone ? 40 : 26, t: 10, b: 30 };
+    const xlo = Math.floor(o.lo / 500) * 500, xhi = Math.ceil(o.hi / 500) * 500;
+    const ys = []; for (let x = o.lo; x <= o.hi + 1; x += (o.hi - o.lo) / 40) ys.push(o.f(x / 1000));
+    const dy = (o.dots || []).map(p => p.y).filter(y => y > Math.min(...ys) - 4 * o.step && y < Math.max(...ys) + 4 * o.step);
+    const yloR = Math.min(...ys, ...dy), yhiR = Math.max(...ys, ...dy);
+    const ylo = Math.floor(yloR / o.step) * o.step - o.step, yhi = Math.ceil(yhiR / o.step) * o.step + o.step;
+    const X = x => pad.l + (x - xlo) / (xhi - xlo) * (W - pad.l - pad.r), Y = y => pad.t + (yhi - y) / (yhi - ylo) * (H - pad.t - pad.b);
+    const fs = standalone ? 15 : 12, font = standalone ? "font-family:'IBM Plex Mono',Menlo,monospace;" : '';
+    let s = '<svg xmlns="' + NS + '" viewBox="0 0 ' + W + ' ' + H + '"' + (standalone ? ' width="' + W + '" height="' + H + '"' : ' height="' + H + '"') + '>';
+    if (standalone) s += '<rect width="' + W + '" height="' + H + '" fill="' + th.bg + '"/>';
+    for (let x = xlo; x <= xhi; x += 500){ const maj = x % 1000 === 0; s += '<line x1="' + X(x) + '" x2="' + X(x) + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + (maj ? th.major : th.minor) + '"/>'; if (maj) s += '<text x="' + X(x) + '" y="' + (H - pad.b + fs + 4) + '" text-anchor="middle" style="' + font + 'font-size:' + fs + 'px;fill:' + th.text + '">' + x.toLocaleString('en-US') + '</text>'; }
+    for (let k = 0, y = ylo; y <= yhi + 1e-9; k++, y = ylo + k * o.step){ const lab = Math.abs(Math.round(y / o.labelEvery) * o.labelEvery - y) < 1e-6; s += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(y) + '" y2="' + Y(y) + '" stroke="' + (lab ? th.major : th.minor) + '"/>'; if (lab) s += '<text x="' + (pad.l - 6) + '" y="' + (Y(y) + fs / 3) + '" text-anchor="end" style="' + font + 'font-size:' + fs + 'px;fill:' + th.text + '">' + o.fmt(y) + '</text>'; }
+    if (o.dots) for (const p of o.dots) if (p.y >= ylo && p.y <= yhi && p.x >= xlo && p.x <= xhi) s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (standalone ? 4 : 3) + '" fill="#f5a623" fill-opacity="0.75"/>';
+    let d = ''; for (let x = o.lo, i = 0; x <= o.hi + 1; x += (o.hi - o.lo) / 60, i++) d += (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(o.f(x / 1000)).toFixed(1);
+    s += '<path d="' + d + '" fill="none" stroke="' + o.color + '" stroke-width="' + (standalone ? 4 : 3) + '" stroke-linecap="round"/>';
+    if (o.mark != null && o.mark >= o.lo && o.mark <= o.hi){ const mx = X(o.mark), my = Y(o.f(o.mark / 1000)); s += '<line x1="' + mx + '" x2="' + mx + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + th.mark + '" stroke-dasharray="5 4"/><line x1="' + pad.l + '" x2="' + mx + '" y1="' + my + '" y2="' + my + '" stroke="' + th.mark + '" stroke-dasharray="5 4"/><circle cx="' + mx + '" cy="' + my + '" r="5" fill="' + o.color + '" stroke="' + th.mark + '" stroke-width="1.5"/>'; }
+    return s + '</svg>';
+  }
+  function daOpts(which, withDots){
+    const D = DAX, mark = Number($('daIn').value.replace(/,/g, '')) || null;
+    if (which === 'ff') return { lo: D.lo, hi: D.hi, f: D.lineFF, step: 0.5, labelEvery: 0.5, fmt: v => v.toFixed(1), color: '#4d94f0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.ff })) : null };
+    return { lo: D.lo, hi: D.hi, f: D.curveT, step: 2, labelEvery: 2, fmt: v => Math.round(v), color: '#3fa7a0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.tas })) : null };
+  }
+  function drawDA(){
+    if (!DAX) return;
+    const dots = $('showDots').checked;
+    const W = Math.max(300, $('chDaFf').clientWidth || 600), H = Math.round(Math.min(380, Math.max(260, W * 0.55)));
+    const leg = (c, n) => '<span style="color:' + c + '">━ expected</span>' + (dots && DAX.dots.length ? ' <span style="color:#f5a623">● this period (' + n + ')</span>' : '');
+    $('chDaFf').innerHTML = '<div class="ctitle"><span>Fuel flow, gph, vs. density altitude, ft &nbsp;' + leg('#4d94f0', DAX.dots.length) + '</span></div>' + daSvg(daOpts('ff', dots), W, H, THEMES.dark);
+    $('chDaTas').innerHTML = '<div class="ctitle"><span>True airspeed, kt, vs. density altitude, ft &nbsp;' + leg('#3fa7a0', DAX.dots.length) + '</span></div>' + daSvg(daOpts('tas', dots), W, H, THEMES.dark);
+    const v = Number($('daIn').value.replace(/,/g, ''));
+    const out = $('daOut');
+    if (!$('daIn').value.trim()) out.innerHTML = 'expect <b class="fuel">—</b> gph · <b>—</b> KTAS';
+    else if (!isFinite(v)) out.textContent = 'enter feet, e.g. 7500';
+    else if (v < DAX.lo - 250 || v > DAX.hi + 250) out.textContent = 'outside your data (' + f0(DAX.lo) + ' to ' + f0(DAX.hi) + ' ft)';
+    else out.innerHTML = 'expect <b class="fuel">' + DAX.lineFF(v / 1000).toFixed(1) + '</b> gph · <b>' + Math.round(DAX.curveT(v / 1000)) + '</b> KTAS';
+  }
+  function saveCockpit(){
+    if (!DAX) return;
+    const th = $('lightPng').checked ? THEMES.light : THEMES.dark;
+    const W = 1100, CH = 640, top = 110, gap = 70, H = top + CH * 2 + gap + 60;
+    const strip = s => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+    const o1 = daOpts('ff', false), o2 = daOpts('tas', false); o1.mark = o2.mark = null;
+    const tail = S.tail || 'Your aircraft';
+    const sub = 'Full throttle, lean of peak, steady cruise · ' + (DAX.nRef + DAX.nLog) + ' points' + (DAX.from ? ', ' + fmtDate(DAX.from) + ' to ' + fmtDate(DAX.to) : '') + (DAX.cur ? ' · configuration since ' + fmtDate(DAX.cur.from) : '');
+    const T = (x, y, txt, size, col, w) => '<text x="' + x + '" y="' + y + '" style="font-family:\'IBM Plex Sans\',Helvetica,Arial,sans-serif;font-size:' + size + 'px;font-weight:' + (w || 400) + ';fill:' + col + '">' + esc(txt) + '</text>';
+    let svg = '<svg xmlns="' + NS + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><rect width="' + W + '" height="' + H + '" fill="' + th.bg + '"/>' +
+      T(30, 46, tail + ' expected cruise performance', 30, th.title, 600) + T(30, 80, sub, 17, th.text) +
+      T(30, top + 4, 'Fuel flow, gph, vs. density altitude, ft', 19, '#4d94f0', 600) +
+      '<g transform="translate(10,' + (top + 14) + ')">' + strip(daSvg(o1, W - 20, CH - 20, th, true)) + '</g>' +
+      T(30, top + CH + gap - 6, 'True airspeed, kt, vs. density altitude, ft', 19, '#3fa7a0', 600) +
+      '<g transform="translate(10,' + (top + CH + gap + 4) + ')">' + strip(daSvg(o2, W - 20, CH - 20, th, true)) + '</g>' +
+      T(30, H - 20, 'Calibrating your Plan to Actual Flight Data · made ' + fmtDate(new Date().toISOString().slice(0, 10)) + ' · a planning aid; the POH governs', 14, th.text) + '</svg>';
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
+      const g = c.getContext('2d'); g.scale(2, 2); g.drawImage(img, 0, 0);
+      c.toBlob(b => {
+        const url = URL.createObjectURL(b), name = (S.tail || 'aircraft') + '-expected-cruise.png';
+        saveFile(name, b);
+        let box = $('pngBox'); if (!box){ box = document.createElement('div'); box.id = 'pngBox'; $('btnSaveCharts').closest('.actions').after(box); }
+        box.innerHTML = '<p class="hint" style="margin:8px 0 4px">Saved as <span class="mono">' + esc(name) + '</span>. If it didn’t save, long-press or right-click the picture to save it.</p><img src="' + url + '" alt="Expected fuel flow and TAS vs. density altitude" style="width:100%;max-width:420px;border:1px solid var(--bezel);border-radius:6px">';
+      }, 'image/png');
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  // ---------- storage on this device (IndexedDB: one small record per flight) ----------
+  const DB = { name: 'g1000Debrief', store: 'flights' };
+  function idb(){ return new Promise((res, rej) => { try { const r = indexedDB.open(DB.name, 1); r.onupgradeneeded = () => r.result.createObjectStore(DB.store, { keyPath: 'file' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
+  async function dbAll(){ try { const d = await idb(); return await new Promise((res, rej) => { const q = d.transaction(DB.store).objectStore(DB.store).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); } catch (e) { return []; } }
+  async function dbPut(recs){ try { const d = await idb(); await new Promise((res, rej) => { const tx = d.transaction(DB.store, 'readwrite'); const st = tx.objectStore(DB.store); recs.forEach(r => st.put(r)); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) {} }
+  async function dbClear(){ try { const d = await idb(); await new Promise((res) => { const tx = d.transaction(DB.store, 'readwrite'); tx.objectStore(DB.store).clear(); tx.oncomplete = res; tx.onerror = res; }); } catch (e) {} }
+  const PKEY = 'g1000Debrief.plans.v1';
+
+  // ---------- loading logs ----------
+  const isLog = f => /\.csv$/i.test(f.name);
+  async function loadFiles(list){
+    const files = Array.from(list || []).filter(isLog);
+    const st = $('loaded');
+    if (!files.length){ st.className = 'loaded warn'; st.textContent = 'No .csv log files in that selection.'; return; }
+    readSettings();
+    if (EXAMPLE){ EXAMPLE = false; $('btnExample').textContent = 'Try a made-up example'; await restore(); }
+    const have = new Set(FL.filter(f => f.v >= 4).map(f => f.file));
+    const added = [], skipped = [], failed = [];
+    for (let i = 0; i < files.length; i++){
+      const f = files[i];
+      sessionFiles.set(f.name, f);
+      st.className = 'loaded'; st.textContent = 'Reading ' + (i + 1) + ' of ' + files.length + ': ' + f.name;
+      if (have.has(f.name) && files.length > 1) continue;     // already summarized in an earlier visit
+      try {
+        const log = parseLog(await f.text(), f.name);
+        const a = analyze(log);
+        if (a.toIdx < 0 || a.airSec < 300){ skipped.push(f.name); continue; }
+        const rec = summarize(a, f.name);
+        added.push(rec);
+      } catch (e){ (/fewer than 60 rows/.test(e.message) ? skipped : failed).push(f.name); }
+      if (i % 5 === 4) await new Promise(r => setTimeout(r, 0));
+    }
+    if (added.length){
+      await dbPut(added);
+      const byFile = new Map(FL.map(f => [f.file, f])); added.forEach(r => byFile.set(r.file, r)); FL = Array.from(byFile.values());
+    }
+    const dup = files.length - added.length - skipped.length - failed.length;
+    st.className = 'loaded' + (failed.length ? ' warn' : '');
+    st.textContent = added.length + ' flight' + (added.length === 1 ? '' : 's') + ' added' +
+      (dup > 0 ? ', ' + dup + ' already stored' : '') +
+      (skipped.length ? ', ' + skipped.length + ' skipped (ground runs or fragments under 5 minutes in the air)' : '') +
+      (failed.length ? ', ' + failed.length + ' not readable as G1000 logs (' + failed.slice(0, 3).join(', ') + (failed.length > 3 ? '…' : '') + ')' : '') +
+      '. ' + FL.filter(f => f.airMin >= 5 && !f.example).length + ' flights stored on this device.';
+    if (period == null) period = FL.length === 1 ? 'all' : '365';
+    renderAll();
+  }
+  $('file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
+  $('folder').addEventListener('change', e => { loadFiles(Array.from(e.target.files).filter(f => /^log_.*\.csv$/i.test(f.name))); e.target.value = ''; });
+  if (!('webkitdirectory' in document.createElement('input')) || /iPhone|iPad|iPod/.test(navigator.userAgent)) $('btnFolderLbl').classList.add('hidden');
+  const wireDrop = (el, fn) => {
+    ['dragenter', 'dragover'].forEach(t => el.addEventListener(t, e => { e.preventDefault(); el.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(t => el.addEventListener(t, e => { e.preventDefault(); el.classList.remove('over'); }));
+    el.addEventListener('drop', e => fn(e.dataTransfer && e.dataTransfer.files));
+  };
+  wireDrop($('drop'), loadFiles);
+
+  // ---------- plan file ----------
+  function parsePlanCsv(text){
+    const lines = text.split(/\r?\n/).filter(l => l.trim() && !/^\s*#/.test(l));
+    const head = lines.shift().toLowerCase().split(',').map(h => h.trim().replace(/\s+/g, '_'));
+    const ix = (...ks) => { for (const k of ks){ const e = head.indexOf(k); if (e >= 0) return e; } return -1; };
+    const iT = ix('tail'), iD = ix('dep_utc', 'date', 'departure'), iF = ix('from'), iTo = ix('to'), iE = ix('ete'), iG = ix('fuel_to_dest', 'fuel'), iX = ix('taxi_fuel', 'taxi'), iN = ix('distance_nm', 'distance', 'dist'), iS = ix('tas_kt', 'tas'), iW = ix('headwind_kt', 'headwind');
+    if (iD < 0 || iE < 0 || iG < 0) throw new Error('The plan CSV needs columns dep_utc, ete and fuel_to_dest (use the template).');
+    const num = v => { const n = Number(String(v == null ? '' : v).trim()); return v != null && String(v).trim() !== '' && isFinite(n) ? n : null; };
+    const out = [];
+    for (const l of lines){
+      const c = l.split(',').map(x => x.trim());
+      let d = c[iD] || ''; const m = /^(\d{1,2})-(\w{3})-(\d{4})(.*)$/.exec(d);
+      if (m){ const mo = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].toLowerCase()) + 1; d = m[3] + '-' + String(mo).padStart(2, '0') + '-' + m[1].padStart(2, '0') + m[4]; }
+      const dm = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(d); if (!dm) continue;
+      const dayOnly = !dm[2], depUtc = dm[1] + 'T' + (dayOnly ? '12:00' : dm[2].padStart(2, '0') + ':' + dm[3]) + ':00.000Z';
+      const e = c[iE] || '', em = /^(\d+):(\d{2})$/.exec(e), eteSec = em ? (+em[1] * 60 + +em[2]) * 60 : num(e) != null ? num(e) * 60 : null;
+      out.push({ tail: iT >= 0 ? (c[iT] || '').toUpperCase() : '', from: iF >= 0 ? (c[iF] || '').toUpperCase() : '', to: iTo >= 0 ? (c[iTo] || '').toUpperCase() : '', depUtc, dayOnly, eteSec, fuelDest: num(c[iG]), fuelTaxi: iX >= 0 ? num(c[iX]) : null, distNm: iN >= 0 ? num(c[iN]) : null, tasKt: iS >= 0 ? num(c[iS]) : null, hwKt: iW >= 0 ? num(c[iW]) : null });
+    }
+    return { plans: out };
+  }
+  // a plan file may carry the aircraft (Claude adds it from the ForeFlight connector): fill settings the user hasn't changed
+  function prefillAircraft(ac){
+    if (!ac) return '';
+    const done = [];
+    if (ac.tail && !S.tail){ S.tail = String(ac.tail).toUpperCase(); done.push('tail'); }
+    if (ac.hp > 0 && S.hp === DEFAULTS.hp && ac.hp !== S.hp){ S.hp = ac.hp; done.push('horsepower'); }
+    if (ac.k > 0 && S.k === DEFAULTS.k && ac.k !== S.k){ S.k = ac.k; done.push('hp per gph'); }
+    if (ac.biasS != null && !S.biasS){ S.biasS = ac.biasS; done.push('speed bias'); }
+    if (ac.biasF != null && !S.biasF){ S.biasF = ac.biasF; done.push('fuel bias'); }
+    showSettings(); readSettings();
+    return (ac.name ? ' · ' + ac.name : '') + (ac.engine ? ', ' + ac.engine : '') + (done.length ? ' (filled in: ' + done.join(', ') + ')' : '');
+  }
+  function setPlans(obj, source){
+    const acNote = prefillAircraft(obj && obj.aircraft);
+    const ps = (obj && Array.isArray(obj.plans) ? obj.plans : Array.isArray(obj) ? obj : []).filter(p => p && p.depUtc && (p.eteSec || p.fuelDest));
+    if (!ps.length) throw new Error('No planned flights in that file. A .json plan file needs a "plans" list with depUtc, eteSec and fuelDest; a .csv needs the template’s columns.');
+    PLANS = ps;
+    try { localStorage.setItem(PKEY, JSON.stringify({ plans: ps, source: source || obj.source || '', loaded: new Date().toISOString() })); } catch (e) {}
+    showPlanStatus(source || obj.source);
+    if (acNote) $('planStatus').textContent += acNote;
+  }
+  function showPlanStatus(src){
+    const el = $('planStatus');
+    if (!PLANS.length){ el.textContent = ''; return; }
+    const tails = Array.from(new Set(PLANS.map(p => p.tail).filter(Boolean)));
+    const d = PLANS.map(p => p.depUtc.slice(0, 10)).sort();
+    el.className = 'loaded';
+    el.textContent = PLANS.length + ' planned flights' + (src ? ' from ' + src : '') + ', ' + fmtDate(d[0]) + ' to ' + fmtDate(d[d.length - 1]) + (tails.length ? ' · tails: ' + tails.join(', ') : '');
+    if (!S.tail && tails.length){
+      const cnt = {}; PLANS.forEach(p => { if (p.tail) cnt[p.tail] = (cnt[p.tail] || 0) + 1; });
+      S.tail = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; showSettings(); readSettings();
+      el.textContent += ' · matching ' + S.tail + ' (most planned; change it in step 1)';
+    }
+  }
+  async function loadPlanFile(list){
+    const f = list && list[0]; if (!f) return;
+    try { const txt = await f.text(); setPlans(/\.csv$/i.test(f.name) || !/^\s*[\[{]/.test(txt) ? parsePlanCsv(txt) : JSON.parse(txt), f.name); renderAll(); }
+    catch (e){ $('planStatus').className = 'loaded warn'; $('planStatus').textContent = (e && e.message) || 'Could not read that plan file.'; }
+  }
+  $('planFile').addEventListener('change', e => { loadPlanFile(e.target.files); e.target.value = ''; });
+  wireDrop($('dropPlan'), loadPlanFile);
+
+  // ---------- reference baseline file ----------
+  async function loadRef(list){
+    const f = list && list[0]; if (!f) return;
+    try {
+      REF = parseRefCsv(await f.text());
+      try { localStorage.setItem(RKEY, JSON.stringify({ name: f.name, rows: REF })); } catch (e) {}
+      showRef(f.name); renderAll();
+    } catch (e){ $('refStatus').className = 'loaded warn'; $('refStatus').textContent = (e && e.message) || 'Could not read that file.'; }
+  }
+  function showRef(name){
+    if (!REF.length){ $('refStatus').textContent = ''; return; }
+    const d = REF.map(r => r.date).filter(Boolean).sort();
+    $('refStatus').className = 'loaded';
+    $('refStatus').textContent = REF.length + ' reference points' + (name ? ' from ' + name : '') + (d.length ? ', ' + fmtDate(d[0]) + ' to ' + fmtDate(d[d.length - 1]) : '');
+  }
+  $('refFile').addEventListener('change', e => { loadRef(e.target.files); e.target.value = ''; });
+  wireDrop($('dropRef'), loadRef);
+
+  // ---------- saving a file: the artifact viewer's downloads capability when present, else a plain download (hosted page) ----------
+  let DL = null;
+  try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {}); } catch (e) {}
+  async function saveFile(name, data){
+    if (DL){ try { await DL.save({ filename: name, data }); return true; } catch (e){ return !!(e && e.code === 'declined'); } }
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    return true;
+  }
+  // ---------- controls ----------
+  document.querySelectorAll('#period button').forEach(b => b.addEventListener('click', () => { period = b.dataset.p; fromDate = toDate = ''; $('from').value = $('to').value = ''; renderAll(); }));
+  ['from', 'to'].forEach(id => $(id).addEventListener('change', () => {
+    const d = parseDay($(id).value); $(id).classList.toggle('bad', d === null);
+    if (d === null){ $('rangeNote').textContent = 'type a date like 01-Dec-2025'; return; }
+    $('rangeNote').textContent = '';
+    if (id === 'from') fromDate = d; else toDate = d;
+    renderAll();
+  }));
+  $('btnCopyReq').addEventListener('click', async e => {
+    const btn = e.currentTarget, txt = $('ffReq').textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch (err) {
+      try { $('ffReq').closest('details').open = true; const r = document.createRange(); r.selectNodeContents($('ffReq')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); ok = document.execCommand('copy'); } catch (e2) {}
+    }
+    btn.textContent = ok ? 'Copied: paste it into a Claude chat' : 'Select the request below and copy it';
+    setTimeout(() => { btn.textContent = 'Copy the request for Claude'; }, 2500);
+  });
+  $('daIn').addEventListener('input', () => { drawDA(); saveUI(); });
+  $('showDots').addEventListener('change', () => { drawDA(); saveUI(); });
+  $('lightPng').addEventListener('change', saveUI);
+  $('btnSaveCharts').addEventListener('click', saveCockpit);
+  $('btnPlanTpl').addEventListener('click', () => {
+    const csv = 'tail,dep_utc,from,to,ete,fuel_to_dest,taxi_fuel,distance_nm,tas_kt,headwind_kt\n' +
+      'N12345,2026-11-20 17:30,KSBA,KHWD,1:39,16.4,1.5,237,141,-9\n' +
+      'N12345,2026-11-22,KHWD,KSBA,1:52,18.1,1.5,238,141,\n' +
+      '# dep_utc: Zulu date and time (time optional). ete: h:mm or minutes. fuel in gallons. distance, TAS and headwind (forecast; negative = tailwind) are optional. Delete these example rows and this note.\n';
+    saveFile('plan-vs-actual-plans-template.csv', csv);
+  });
+  $('btnExample').addEventListener('click', async () => {
+    if (!EXAMPLE){
+      const ex = makeExampleSet();
+      EXAMPLE = true; FL = ex.flights; PLANS = ex.plans; REF = ex.ref;
+      $('btnExample').textContent = 'Leave the example';
+      $('loaded').className = 'loaded'; $('loaded').textContent = 'Showing a made-up example: ' + FL.length + ' flights, ' + PLANS.length + ' plans and a reference baseline for “N12345”. Nothing of yours is changed.';
+      $('planStatus').textContent = ''; $('refStatus').textContent = '';
+      renderAll();
+    } else {
+      EXAMPLE = false; $('btnExample').textContent = 'Try a made-up example';
+      loadUI(); await restore(); $('loaded').textContent = FL.length ? FL.length + ' flights stored on this device.' : '';
+    }
+  });
+  $('btnForget').addEventListener('click', async () => {
+    await dbClear(); FL = []; PLANS = []; REF = []; sessionFiles.clear(); EXAMPLE = false; $('btnExample').textContent = 'Try a made-up example';
+    try { localStorage.removeItem(PKEY); localStorage.removeItem(RKEY); } catch (e) {}
+    $('refStatus').textContent = ''; $('planStatus').textContent = '';
+    $('loaded').className = 'loaded'; $('loaded').textContent = 'Stored flights, plans and reference cleared from this browser.';
+    renderAll();
+  });
+  ['setHp', 'setK', 'setTail', 'setLop', 'setBiasS', 'setBiasF', 'setArr', 'setPeriods'].forEach(id => $(id).addEventListener('change', () => { readSettings(); renderAll(); }));
+  $('btnDefaults').addEventListener('click', () => { const t = S.tail; S = Object.assign({}, DEFAULTS, { tail: t }); showSettings(); readSettings(); renderAll(); });
+  let rz = 0, lastW = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rz); rz = setTimeout(renderAll, 150); });
+
+  // ---------- made-up example (summaries, plans and a reference baseline, all invented) ----------
+  function makeExampleSet(){
+    let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const nz = a => (rnd() + rnd() + rnd() - 1.5) * a / 1.5 * 2;
+    const ffAt = x => 10.4 - 0.22 * x, tasAt = x => 146.5 - 0.55 * x - 0.075 * x * x;   // x = DA in 1,000 ft
+    const tail = S.tail || 'N12345', pairs = [['KSBA', 'KHWD'], ['KHWD', 'KSBA'], ['KSBA', 'KSQL'], ['KSQL', 'KSBA'], ['KSBA', 'KTRK'], ['KTRK', 'KSBA'], ['KSBA', 'KSDM'], ['KSDM', 'KSBA'], ['KSBA', 'KPRB'], ['KPRB', 'KSBA']];
+    const flights = [], plans = [], ref = [], now = Date.now();
+    for (let i = 0; i < 46; i++){
+      const t0 = now - (3 + i * 7.6 + rnd() * 3) * 86400000;
+      const [from, to] = pairs[i % pairs.length];
+      const eteMin = 45 + rnd() * 75, distNm = eteMin / 60 * 132, tasPlan = 141;
+      const x = 3.5 + rnd() * 7, hw = nz(14) + 3, hwFc = hw - 2 + nz(5);
+      const airMin = eteMin * (1.06 + nz(0.07)), planFF = 9.1, gal = airMin / 60 * planFF * (1.01 + nz(0.025));
+      const crMin = airMin * 0.7, hShare = Math.min(0.95, Math.max(0.05, 0.5 + hw / 30));
+      const take = new Date(t0).toISOString(), land = new Date(t0 + airMin * 60000).toISOString();
+      const ff = ffAt(x) + nz(0.12), tas = tasAt(x) - 1.2 + nz(1.4);
+      flights.push({ file: 'example-' + i, v: 4, example: true, date: take.slice(0, 10), dep: from.replace(/^K/, ''), takeoffUtc: take, landingUtc: land, startUtc: take,
+        airMin: +airMin.toFixed(1), gal: +gal.toFixed(2), groundGal: +(1.3 + nz(0.2)).toFixed(2), dist: Math.round(distNm * (1.05 + nz(0.04))),
+        windMin: [+(crMin * hShare).toFixed(1), +(crMin * (1 - hShare)).toFixed(1)],
+        cruise: { min: +crMin.toFixed(1), steady: true, ff: +ff.toFixed(2), alt: Math.round(x * 1000 - 1500), tas: Math.round(tas), da: Math.round(x * 1000), hw: +hw.toFixed(1) },
+        legs: [{ takeoffUtc: take, landingUtc: land, airMin: +airMin.toFixed(1), gal: +gal.toFixed(2), dist: Math.round(distNm * (1.05 + nz(0.04))), hw: +hw.toFixed(1), arrOverMin: +(1.2 + Math.abs(nz(1.6))).toFixed(1) }] });
+      plans.push({ tail, from, to, depUtc: new Date(t0 - 12 * 60000).toISOString(), eteSec: Math.round(eteMin * 60), fuelDest: +(eteMin / 60 * planFF).toFixed(2), fuelTaxi: 1.5, distNm: Math.round(distNm), tasKt: tasPlan, hwKt: +hwFc.toFixed(0) });
+    }
+    for (let i = 0; i < 40; i++){ const x = 3 + rnd() * 8.5, d = new Date(now - (400 + i * 20) * 86400000).toISOString().slice(0, 10); ref.push({ date: d, da: Math.round(x * 1000), ff: +(ffAt(x) + nz(0.1)).toFixed(1), tas: Math.round(tasAt(x) + nz(1.2)) }); }
+    return { flights, plans, ref };
+  }
+
+  async function restore(){
+    PLANS = []; REF = [];
+    try { const p = JSON.parse(localStorage.getItem(PKEY)); if (p && p.plans) { PLANS = p.plans; showPlanStatus(p.source); } } catch (e) {}
+    try { const r = JSON.parse(localStorage.getItem(RKEY)); if (r && r.rows) { REF = r.rows; showRef(r.name); } } catch (e) {}
+    FL = await dbAll();
+    if (period == null) period = FL.length === 1 ? 'all' : '365';
+    renderAll();
+  }
+  (async () => {
+    loadUI();
+    await restore();
+    if (FL.length){ const old = FL.filter(f => !(f.v >= 4)).length; $('loaded').className = 'loaded' + (old ? ' warn' : ''); $('loaded').textContent = FL.length + ' flights stored on this device.' + (old ? ' ' + old + ' were stored by an earlier version: choose their logs again for the exact headwind/tailwind split.' : ' Add more logs any time.'); }
+  })();
+
+  // ---- open counter (App-Conventions §6b; Tally; silent, fails silently) ----
+  fetch('https://tally.yuki.sh/counters/wamware/calibrating-plan-to-actual', { method: 'POST' })
+    .then(r => r.json())
+    .then(d => {
+      const el = document.getElementById('hitCounter');
+      const n = d && d.visit;
+      if (el && typeof n === 'number') el.textContent = 'Opened ' + n.toLocaleString() + (n === 1 ? ' time' : ' times');
+    })
+    .catch(() => { /* counter is a nice-to-have, never block the app */ });
+})();
+</script>
+
+<!-- GGP-FOOTER-JS START v1.16 · 25-Nov-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->
+<script>
+(() => {
+  if (window.__ggpFooter) return;
+  window.__ggpFooter = true;
+  // Every app's footer share button shares the Control Panel, not the app itself.
+  // v1.15: shared from a Spanish page, the link carries ?lang=es (Spanish preview card, Control Panel opens in Spanish)
+  const SHARE_URL   = 'https://geezer-geek-pilot-control-panel.netlify.app/' + (window.ggpLang && window.ggpLang.es ? '?lang=es' : '');
+  const SHARE_TITLE = window.ggpLang && window.ggpLang.es ? 'Apps de GeezerGeek Pilot' : 'GeezerGeek Pilot Apps';
+  const L = (en, es) => (window.ggpLang ? window.ggpLang.L(en, es) : en);
+  const SHARE_TEXT  = L('Planning, weather, ATC-practice and safety tools for GA pilots, from GeezerGeek Pilot.', 'Herramientas de planeación, meteorología, práctica de ATC y seguridad para pilotos de aviación general, de GeezerGeek Pilot.');
+  if (window.ggpLang) window.ggpLang.apply(document.querySelector('.ggp-footer') || document);
+  const flash = (btn) => {
+    if (btn.dataset.ggpBusy) return;
+    btn.dataset.ggpBusy = '1';
+    const label = btn.querySelector('span') || btn;
+    const original = label.textContent;
+    label.textContent = label === btn ? L('Link copied!', '¡Enlace copiado!') : L('Link copied to clipboard!', '¡Enlace copiado al portapapeles!');
+    setTimeout(() => { label.textContent = original; delete btn.dataset.ggpBusy; }, 2200);
+  };
+  // One listener on the document, so it also covers footers an app draws later and any other
+  // button given the ggp-share class.
+  document.addEventListener('click', async (ev) => {
+    const btn = ev.target instanceof Element ? ev.target.closest('.ggp-share') : null;
+    if (!btn) return;
+    ev.preventDefault();
+    if (navigator.share) {
+      try { await navigator.share({ title: SHARE_TITLE, text: SHARE_TEXT, url: SHARE_URL }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; /* else fall through */ }
+    }
+    try {
+      await navigator.clipboard.writeText(SHARE_URL);
+      flash(btn);
+    } catch (err) {
+      window.location.href = 'mailto:?subject=' + encodeURIComponent(SHARE_TITLE)
+        + '&body=' + encodeURIComponent(SHARE_TEXT + ' ' + SHARE_URL);
+    }
+  });
+  // v1.6 feedback: any element with class ggp-feedback opens an email to Wayne naming its data-app.
+  // If no email app takes over within ~1.5 s (page still focused), show the address with a Copy button.
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target instanceof Element ? ev.target.closest('.ggp-feedback') : null;
+    if (!btn) return;
+    ev.preventDefault();
+    const addr = ['waynemcc', 'wamware.com'].join('@');
+    const app = btn.dataset.app || document.title;
+    const subject = 'GeezerGeek feedback: ' + app;
+    // v1.8: subject only, empty body (no page link or device string), per Wayne
+    let left = false;
+    const onLeave = () => { left = true; };
+    window.addEventListener('blur', onLeave, { once: true });
+    document.addEventListener('visibilitychange', onLeave, { once: true });
+    window.location.href = 'mailto:' + addr + '?subject=' + encodeURIComponent(subject);
+    setTimeout(() => {
+      window.removeEventListener('blur', onLeave);
+      document.removeEventListener('visibilitychange', onLeave);
+      if (left || !document.hasFocus()) return;           // an email app opened
+      const host = btn.parentElement;
+      if (host.querySelector('.ggp-fb-note')) return;
+      const note = document.createElement('div');
+      note.className = 'ggp-fb-note';
+      note.setAttribute('role', 'status');
+      note.innerHTML = L('No email app opened? Write to ', '¿No se abrió tu app de correo? Escribe a ') + '<b></b><button type="button">' + L('Copy address', 'Copiar dirección') + '</button>';
+      note.querySelector('b').textContent = addr;
+      note.querySelector('button').addEventListener('click', async (e) => {
+        try { await navigator.clipboard.writeText(addr); e.target.textContent = L('Copied', 'Copiada'); }
+        catch (err) { e.target.textContent = L('Select it above', 'Selecciónala arriba'); }
+      });
+      host.appendChild(note);
+    }, 1500);
+  });
+  // v1.12: every app also hits one shared Tally counter, so its `visitor` = unique visitors across all apps
+  // (the Open Counts page shows it as "unique since 10-Nov-2026"). Pages that are not apps carry
+  // data-ggp-all="off" on their footer. The Quiz draws its footer later, so a missing footer still counts.
+  if (!document.querySelector('.ggp-footer[data-ggp-all="off"]')) {
+    fetch('https://tally.yuki.sh/counters/wamware/ggp-all', { method: 'POST' }).catch(() => { /* never block the app */ });
+    // v1.15: and, when the page opens in Spanish, wamware/ggp-es (opens in Spanish; its visitor = Spanish users)
+    if (window.ggpLang && window.ggpLang.es)
+      fetch('https://tally.yuki.sh/counters/wamware/ggp-es', { method: 'POST' }).catch(() => {});
+  }
+  // Open counter: shown only where the footer has #ggpCount (the Control Panel). Apps count silently.
+  const countEl = document.getElementById('ggpCount');
+  if (countEl) {
+    // v1.13: Tally (now "Tallyflare") moved to /counters/<ns>/<key>: POST records a visit and returns the
+    // counts, GET only reads. The old hits URLs return 404 since ~11-Nov-2026; counts carried over.
+    fetch('https://tally.yuki.sh/counters/wamware/geezer-geek-pilot-control-panel', { method: 'POST' })
+      .then(r => r.json())
+      .then(d => {
+        const base = parseInt(countEl.dataset.base, 10) || 0;  // pre-Tally opens, App Conventions §6b
+        const n = d && typeof d.visit === 'number' ? d.visit + base : null;
+        if (typeof n !== 'number') return;
+        const text = L('Opened ', 'Abierta ') + n.toLocaleString('en-US') + (n === 1 ? L(' time', ' vez') : L(' times', ' veces'));
+        const href = countEl.dataset.href;   // v1.4: the count links to the open-counts page
+        if (href) {
+          const a = document.createElement('a');
+          a.href = href; a.textContent = text; a.title = L('Open counts for every app', 'Aperturas de cada app');
+          countEl.replaceChildren(a);
+        } else countEl.textContent = text;
+      })
+      .catch(() => { /* counter is a nice-to-have, never block the app */ });
+  }
+})();
+</script>
+<!-- GGP-FOOTER-JS END -->
+
+</body>
+</html>
