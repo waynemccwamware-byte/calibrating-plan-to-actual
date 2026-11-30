@@ -1,0 +1,22 @@
+name: Update FAA engine table
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 3 * *'   # 3rd of each month, 09:17 UTC
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/build_engines.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add site/data/engines.json
+          git diff --cached --quiet || git commit -m "Update FAA engine table"
+          git push

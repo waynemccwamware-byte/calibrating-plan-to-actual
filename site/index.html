@@ -414,8 +414,9 @@
           <summary>Aircraft and engine settings (saved on this device)</summary>
           <div class="trow">
             <div class="lbl">Tail number <span class="sub">matches your ForeFlight Flights</span></div>
-            <div class="val"><input class="fld" id="setTail" autocomplete="off" style="width:110px;text-align:left;text-transform:uppercase" placeholder="N211WP"></div>
+            <div class="val"><input class="fld" id="setTail" autocomplete="off" style="width:110px;text-align:left;text-transform:uppercase" placeholder="N211WP"><button class="btn" id="btnFaa" type="button" style="padding:6px 10px;font-size:12px">Look up (FAA)</button></div>
           </div>
+          <div class="hint" id="faaOut" style="font-size:12px;color:var(--text-muted);margin:-2px 0 4px;line-height:1.45"></div>
           <div class="trow">
             <div class="lbl">Rated horsepower</div>
             <div class="val"><input class="fld" id="setHp" inputmode="decimal" autocomplete="off"><span class="uom">hp</span></div>
@@ -434,7 +435,7 @@
           </div>
           <div class="trow" style="grid-template-columns:1fr">
             <div class="lbl">Configuration changes <span class="sub">one per line: date, then what changed; add “exclude” to leave that period out of baselines</span></div>
-            <textarea class="fld" id="setPeriods" rows="4" style="width:100%;text-align:left;font-size:13px;font-family:'IBM Plex Mono',monospace" placeholder="2019-07-01 Supercharger installed exclude&#10;2020-12-01 New MT prop&#10;2021-01-22 Supercharger removed"></textarea>
+            <textarea class="fld" id="setPeriods" rows="4" style="width:100%;text-align:left;font-size:13px;font-family:'IBM Plex Mono',monospace" placeholder="01-Jul-2019 Supercharger installed exclude&#10;01-Dec-2020 New MT prop&#10;22-Jan-2021 Supercharger removed"></textarea>
           </div>
           <label class="unitrow"><input type="checkbox" id="setLop"> I cruise lean of peak <span class="sub" style="color:var(--text-muted);font-size:11.5px">(percent power is shown as an estimate when the log can't confirm it)</span></label>
           <p class="hint" style="margin-top:6px">Defaults fit a DA40 with the Lycoming IO-360-M1A (180 hp, 8.5:1 compression). Lean of peak, power tracks fuel flow almost directly: hp ≈ gph × 14.9 for 8.5:1 engines (the GAMI/APS rule of thumb). Set your own engine’s numbers for other aircraft. Configuration changes matter for step 5: the expected curves use only the current configuration, and anything marked “exclude” (a supercharger, say) stays out entirely.</p>
@@ -447,12 +448,12 @@
       <div class="step-num">2</div>
       <div class="step-body">
         <h2>Period</h2>
-        <p class="hint">The flights to look at. It also sets the dates in the request for your ForeFlight plans (step 3).</p>
+        <p class="hint">The flights to look at; type dates as dd-mmm-yyyy (e.g. 01-Dec-2025), and leave one blank for “from your first flight” or “to today”. It also sets the dates in the request for your ForeFlight plans (step 3).</p>
         <div class="seg" id="period" role="group" aria-label="Period">
           <button type="button" data-p="last">Last flight</button><button type="button" data-p="30">30 days</button><button type="button" data-p="90">90 days</button><button type="button" data-p="365">12 months</button><button type="button" data-p="all">All</button>
         </div>
         <div class="trow" style="margin-top:8px">
-          <div class="lbl">Or from <input class="fld" id="from" autocomplete="off" placeholder="01-Dec-2025" style="width:140px;text-align:left;font-size:14px"> to <input class="fld" id="to" autocomplete="off" placeholder="30-Nov-2026" style="width:140px;text-align:left;font-size:14px"> <span class="sub" id="rangeNote"></span></div>
+          <div class="lbl">Or from <input class="fld" id="from" autocomplete="off" placeholder="first flight" style="width:140px;text-align:left;font-size:14px"> to <input class="fld" id="to" autocomplete="off" placeholder="today" style="width:140px;text-align:left;font-size:14px"> <span class="sub" id="rangeNote"></span></div>
         </div>
         <div class="tiles hidden" id="sumTiles"></div>
       </div>
@@ -464,6 +465,7 @@
         <h2>Your ForeFlight plans <span style="font-weight:400;color:var(--text-muted)">(for step 4)</span></h2>
         <p class="hint">Planned ETE and fuel to destination for each flight, from your saved ForeFlight Flights. Two ways to get them:</p>
         <p class="hint"><b style="color:var(--text-primary);font-weight:500">With Claude and the ForeFlight connector:</b> copy the request into a Claude chat and load the .json file it gives you. The dates come from step 2, the tail number from your settings.</p>
+        <label class="unitrow" style="margin:0 0 6px;font-size:12.5px"><input type="checkbox" id="reqPerf" checked> Include planned distance and cruise TAS <span class="sub" style="color:var(--text-muted);font-size:11.5px">(for the speed-bias line; one ForeFlight lookup per flight, so allow a few minutes per hundred flights; 12 months is plenty)</span></label>
         <div class="actions" style="margin-bottom:6px"><button class="btn primary" id="btnCopyReq" type="button">Copy the request for Claude</button></div>
         <details class="settings" style="margin:0 0 10px;border-top:0;padding-top:0"><summary>Show the request</summary>
         <pre id="ffReq" class="mono" style="white-space:pre-wrap;font-size:11.5px;line-height:1.5;color:var(--text-muted);background:var(--bg-deep);border:1px solid var(--bezel);border-radius:8px;padding:8px 10px;margin:4px 0 0"></pre>
@@ -499,12 +501,12 @@
           <p class="hint">Cruise at full throttle, lean of peak, steady stretches of 5 minutes or more; density altitude is worked out from each log’s pressure altitude and OAT. The <b style="color:var(--text-primary);font-weight:500">expected</b> curves come from your current configuration: your reference records (CSV with columns <span class="mono">date, da, ff, tas</span>) plus every stored flight since the last configuration change. Dots are the flights in the period you picked.</p>
           <label class="drop" id="dropRef" style="padding:10px 14px">
             <input type="file" id="refFile" accept=".csv,text/csv">
-            <b>Choose a reference baseline</b> (.csv) or drop it here
+            <b>Choose a reference baseline</b> (.csv, optional) or drop it here
           </label>
           <div class="loaded" id="refStatus" role="status" aria-live="polite"></div>
           <div id="daBlock"></div>
           <div class="dacheck" id="daCheck">
-            <span class="lbl">Density altitude on the panel</span>
+            <span class="lbl">In flight? Enter the density altitude from the panel’s AUX page</span>
             <input class="fld" id="daIn" inputmode="numeric" autocomplete="off" placeholder="7500"><span class="uom">ft</span>
             <span class="out" id="daOut"></span>
           </div>
@@ -513,9 +515,9 @@
           <div class="chart cockpit" id="chDaTas"></div>
           <div class="actions">
             <button class="btn primary" id="btnSaveCharts" type="button">Save charts for the cockpit</button>
-            <label class="unitrow" style="margin:0"><input type="checkbox" id="lightPng"> Light background (for printing)</label>
+            <label class="unitrow" style="margin:0"><input type="checkbox" id="lightPng"> Save it with a light background (for printing)</label>
           </div>
-          <p class="hint" style="margin-top:8px">Saves one picture of both expected curves, gridded every 500 ft, 0.5 gph and 2 kt. Put it in ForeFlight Documents (it takes PNG images) or Photos so it’s there with no signal. This page also keeps your flights and settings in this browser.</p>
+          <p class="hint" style="margin-top:8px">Saves one picture of both expected curves, gridded every 500 ft, 0.5 gph and 2 kt. Put it in ForeFlight Documents (it takes PNG images) or Photos. This page also works with no signal once you’ve opened it here with a connection: it keeps itself, your flights and your settings on this device. The picture is the backup if the browser ever clears its storage.</p>
         </div>
       </section>
 
@@ -556,9 +558,11 @@
 
   // ---------- settings ----------
   let S = Object.assign({}, DEFAULTS);
-  try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s) S = Object.assign(S, s); } catch (e) {}
-  const showSettings = () => { $('setHp').value = S.hp; $('setK').value = S.k; $('setTail').value = S.tail || ''; $('setLop').checked = !!S.lop; $('setBiasS').value = S.biasS; $('setBiasF').value = S.biasF; $('setArr').value = S.arr; $('setPeriods').value = S.periods || ''; };
+  try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s){ if (!s.sv){ s.lop = true; if (!(s.hp > 0)) delete s.hp; if (!(s.k > 0)) delete s.k; if (!(s.arr >= 0)) delete s.arr; } S = Object.assign(S, s); } } catch (e) {}
+  S.sv = 2;
+  const showSettings = () => { $('setHp').value = S.hp; $('setK').value = S.k; $('setTail').value = S.tail || ''; $('setLop').checked = !!S.lop; $('setBiasS').value = S.biasS; $('setBiasF').value = S.biasF; $('setArr').value = S.arr; $('setPeriods').value = String(S.periods || '').replace(/^(\d{4}-\d{2}-\d{2})(?=\s)/gm, d => fmtDate(d)); };
   const readSettings = () => {
+    S.sv = 2;
     const n = (id, lo, hi) => { const v = Number($(id).value); const ok = isFinite(v) && v >= lo && v <= hi; $(id).classList.toggle('bad', !ok); return ok ? v : null; };
     const hp = n('setHp', 50, 1000), k = n('setK', 10, 20);
     if (hp != null) S.hp = hp; if (k != null) S.k = k;
@@ -1008,7 +1012,7 @@
   const MON3 = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
   function parseDay(s){
     s = String(s || '').trim(); if (!s) return '';
-    let m = /^(\d{1,2})[-\s\/]([A-Za-z]{3})[A-Za-z]*[-\s\/](\d{4})$/.exec(s);
+    let m = /^(\d{1,2})[-\s\/.]?([A-Za-z]{3})[A-Za-z]*[-\s\/.,]*(\d{4})$/.exec(s);
     if (m){ const mo = MON3.indexOf(m[2].toLowerCase()); if (mo < 0) return null; const d = m[3] + '-' + String(mo + 1).padStart(2, '0') + '-' + m[1].padStart(2, '0'); return isNaN(Date.parse(d)) ? null : d; }
     m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if (m && !isNaN(Date.parse(s))) return s;
     return null;
@@ -1016,7 +1020,7 @@
   const isoDay = t => new Date(t).toISOString().slice(0, 10);
   // the date range the period stands for, for the ForeFlight request
   function periodRange(){
-    if (fromDate || toDate) return { from: fromDate, to: toDate };
+    if (fromDate || toDate) return { from: fromDate, to: toDate || isoDay(Date.now()) };
     const fl = FL.filter(f => f.airMin >= 5).sort((a, b) => ms(b) - ms(a));
     const today = isoDay(Date.now());
     if (period === 'last') return fl.length ? { from: dayOf(fl[0]), to: dayOf(fl[0]) } : { from: '', to: today };
@@ -1026,11 +1030,13 @@
   }
   function renderReq(){
     const r = periodRange(), tail = S.tail || 'my aircraft';
+    const fname = 'ForeFlight_Plans_' + (S.tail || 'aircraft') + (r.from ? '_' + fmtDate(r.from) : '') + (r.to ? '_to_' + fmtDate(r.to) : '') + '.json';
     const when = r.from && r.to ? (r.from === r.to ? 'departing on ' + fmtDate(r.from) : 'departing ' + fmtDate(r.from) + ' to ' + fmtDate(r.to)) : r.to ? 'departing up to ' + fmtDate(r.to) : 'departing from ' + fmtDate(r.from);
     $('ffReq').textContent =
       'Using my ForeFlight connector, make a plan file for the app “Calibrating your Plan to Actual Flight Data”. Use my saved ForeFlight Flights for ' + tail + ', ' + when + '.\n\n' +
-      'For each flight: tail, from, to, depUtc (planned departure, ISO UTC), eteSec (the saved flight time in seconds), fuelDest and fuelTaxi (gallons). Then run calculate_route_performance on each saved flight_plan_id and add distNm (summary.distance_nm) and tasKt: the cruise true airspeed, distance-weighted over the path legs at the highest altitude, not average_true_airspeed_kt (that one includes climb and descent). Leave out the recalculated time, fuel and wind; they use today’s weather.\n\n' +
-      'Add an "aircraft" block from list_aircraft: tail, name, engine. Save it as a JSON file shaped {"kind":"plan-vs-actual-plans","version":1,"aircraft":{...},"plans":[...]} and give me the file to download. Just make the file; no analysis needed.';
+      'For each flight: tail, from, to, depUtc (planned departure, ISO UTC), eteSec (the saved flight time in seconds), fuelDest and fuelTaxi (gallons).' +
+      ($('reqPerf').checked ? ' Then run calculate_route_performance on each saved flight_plan_id and add distNm (summary.distance_nm) and tasKt: the cruise true airspeed, distance-weighted over the path legs at the highest altitude, not average_true_airspeed_kt (that one includes climb and descent). Leave out the recalculated time, fuel and wind; they use today’s weather.' : ' No route recalculation needed.') + '\n\n' +
+      'Add an "aircraft" block from list_aircraft: tail, name, engine. Save it as a JSON file named ' + fname + ', shaped {"kind":"plan-vs-actual-plans","version":1,"aircraft":{...},"plans":[...]}, and give me the file to download. Just make the file; no analysis needed.';
   }
 
   function renderAll(){
@@ -1092,9 +1098,10 @@
     let split = null;
     if (sp.length >= 5){
       const dist = sp.filter(r => r.L.g.dist > 0).map(r => r.L.g.dist / r.p.distNm - 1);
-      const tas = sp.filter(r => r.L.f.legs && r.L.f.legs.length === 1 && r.L.f.cruise && r.L.f.cruise.tas).map(r => ({ d: r.L.f.cruise.tas - r.p.tasKt, q: r.L.f.cruise.tas / r.p.tasKt }));
+      const tas0 = sp.filter(r => r.L.f.legs && r.L.f.legs.length === 1 && r.L.f.cruise && r.L.f.cruise.tas).map(r => ({ d: r.L.f.cruise.tas - r.p.tasKt, q: r.L.f.cruise.tas / r.p.tasKt }));
+      const tas = tas0.filter(x => Math.abs(x.q - 1) <= 0.12);   // beyond 12%, the plan used another power setting or profile
       const wind = sp.filter(r => r.L.g.hw != null && r.p.hwKt != null).map(r => r.L.g.hw - r.p.hwKt);
-      split = { n: sp.length, off: sp0.length - sp.length, dist: medianOf(dist), tasD: medianOf(tas.map(x => x.d)), tasQ: medianOf(tas.map(x => x.q)), nT: tas.length, wind: medianOf(wind), nW: wind.length, hwAct: medianOf(sp.map(r => r.L.g.hw)) };
+      split = { n: sp.length, off: sp0.length - sp.length, tasOff: tas0.length - tas.length, dist: medianOf(dist), tasD: medianOf(tas.map(x => x.d)), tasQ: medianOf(tas.map(x => x.q)), nT: tas.length, wind: medianOf(wind), nW: wind.length, hwAct: medianOf(sp.map(r => r.L.g.hw)) };
     }
 
     // what to change
@@ -1121,7 +1128,7 @@
         (split.nT ? ', cruise TAS <b>' + sgn(split.tasD) + ' kt</b>' : '') +
         (split.nW >= 5 ? ', headwind <b>' + sgn(split.wind) + ' kt</b> vs. forecast' : '') + '. ' +
         (split.tasD > 1 && tR > 1.03 ? 'Cruise ran faster than planned, so the extra time comes from the rest: climb, descent, vectors and approaches, and winds that differed from the forecast (actual median headwind in cruise ' + sgn(split.hwAct) + ' kt). ' : '') +
-        '<span class="src">Basis: calculated; distance along the GPS track, takeoff to landing, against the planned route; TAS from the steady cruise stretch (single-leg logs only) against ForeFlight’s cruise TAS at the planned altitude, so part of a difference can be altitude.' + (split.off ? ' ' + split.off + ' leg' + (split.off === 1 ? '' : 's') + ' left out: the recomputed route no longer fits the saved ETE (a procedure or route changed since planning).' : '') + (split.nW < 5 ? ' The forecast wind isn’t saved with ForeFlight Flights, so the wind part can’t be split out.' : '') + '</span></p>';
+        '<span class="src">Basis: calculated; distance along the GPS track, takeoff to landing, against the planned route; TAS from the steady cruise stretch (single-leg logs only) against ForeFlight’s cruise TAS at the planned altitude, so part of a difference can be altitude.' + (split.off ? ' ' + split.off + ' leg' + (split.off === 1 ? '' : 's') + ' left out: the recomputed route no longer fits the saved ETE (a procedure or route changed since planning).' : '') + (split.tasOff ? ' ' + split.tasOff + ' TAS comparison' + (split.tasOff === 1 ? '' : 's') + ' left out: planned TAS more than 12% from what you flew, so that plan used another power setting or profile.' : '') + (split.nW < 5 ? ' The forecast wind isn’t saved with ForeFlight Flights, so the wind part can’t be split out.' : '') + '</span></p>';
     } else if (good.length){
       h += '<p class="note"><span class="src">Add planned distance and TAS to the plan file to split the extra time into routing, speed and wind.</span></p>';
     }
@@ -1195,7 +1202,7 @@
   let REF = [];   // [{date, da, ff, tas}]
   const RKEY = 'g1000Debrief.ref.v1';
   function periods(){
-    return String(S.periods || '').split(/\n/).map(l => l.trim()).map(l => { const m = /^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(l); return m ? { from: m[1], label: m[2].replace(/\bexclude\b/i, '').trim() || m[1], exclude: /\bexclude\b/i.test(m[2]) } : null; }).filter(Boolean).sort((a, b) => a.from < b.from ? -1 : 1);
+    return String(S.periods || '').split(/\n/).map(l => l.trim()).map(l => { const m = /^(\S+)\s+(.*)$/.exec(l); const d = m && parseDay(m[1]); return d ? { from: d, label: m[2].replace(/\bexclude\b/i, '').trim() || fmtDate(d), exclude: /\bexclude\b/i.test(m[2]) } : null; }).filter(Boolean).sort((a, b) => a.from < b.from ? -1 : 1);
   }
   function periodOf(day){ const ps = periods(); let p = null; for (const q of ps) if (q.from <= day) p = q; return p; }
   const excluded = day => { const p = periodOf(day); return !!(p && p.exclude); };
@@ -1249,7 +1256,9 @@
     const logsCur = lopFilter(FL.filter(f => ok(f) && inCur(dayOf(f))).map(cruisePt));
     const refCur = REF.filter(r => inCur(r.date));
     const expFF = refCur.filter(r => r.ff != null).map(r => ({ da: r.da, y: r.ff })).concat(logsCur.map(p => ({ da: p.da, y: p.ff })));
-    const expT = refCur.filter(r => r.tas != null).map(r => ({ da: r.da, y: r.tas })).concat(logsCur.map(p => ({ da: p.da, y: p.tas })));
+    // TAS fits from 4,000 ft DA up: cruise lower than that is rare, and the few points there bend a curve that should be flat
+    const T_MIN = 4000;
+    const expT = refCur.filter(r => r.tas != null).map(r => ({ da: r.da, y: r.tas })).concat(logsCur.map(p => ({ da: p.da, y: p.tas }))).filter(p => p.da >= T_MIN);
     const dots = lopFilter(fl.filter(f => ok(f) && !excluded(dayOf(f))).map(cruisePt));
     if (expFF.length < 5 || expT.length < 6){
       DAX = null;
@@ -1261,9 +1270,11 @@
     const all = expFF.map(p => p.da).concat(expT.map(p => p.da));
     const lo = Math.min(...all), hi = Math.max(...all);
     const days = refCur.map(r => r.date).concat(logsCur.map(p => p.day)).filter(Boolean).sort();
-    DAX = { lineFF, curveT, lo, hi, nRef: refCur.length, nLog: logsCur.length, cur, from: days[0], to: days[days.length - 1], dots };
+    const loT = Math.max(T_MIN, Math.min(...expT.map(p => p.da)));
+    DAX = { lineFF, curveT, lo, hi, loT, nRef: refCur.length, nLog: logsCur.length, cur, from: days[0], to: days[days.length - 1], dots };
     const dF = dots.length ? medianOf(dots.map(p => p.ff - lineFF(p.da / 1000))) : null;
-    const dT = dots.length ? medianOf(dots.map(p => p.tas - curveT(p.da / 1000))) : null;
+    const dotsT = dots.filter(p => p.da >= loT);
+    const dT = dotsT.length ? medianOf(dotsT.map(p => p.tas - curveT(p.da / 1000))) : null;
     const ktPerGph = S.k * 0.35, dTadj = dT != null ? dT - dF * ktPerGph : null;
     let h = '<div class="tiles">' +
       tile('Expected curves from', refCur.length + logsCur.length, 'pts', (refCur.length ? refCur.length + ' reference + ' : '') + logsCur.length + ' from logs' + (cur ? ', since ' + fmtDate(cur.from) : '')) +
@@ -1290,12 +1301,12 @@
   }
   // gridded chart: x every 500 ft (labels every 1,000), y every yStep; the expected curve over the data range only
   const THEMES = {
-    dark: { bg: '#1b222c', minor: '#2a323f', major: '#3f4a5b', text: '#8b93a1', title: '#e7e4dc', mark: '#e7e4dc' },
-    light: { bg: '#ffffff', minor: '#e3e6ea', major: '#b8bec7', text: '#4a5260', title: '#10141a', mark: '#10141a' }
+    dark: { bg: '#1b222c', minor: '#2a323f', major: '#3f4a5b', bold: '#6b7686', text: '#8b93a1', title: '#e7e4dc', mark: '#e7e4dc' },
+    light: { bg: '#ffffff', minor: '#e3e6ea', major: '#b8bec7', bold: '#7d8590', text: '#4a5260', title: '#10141a', mark: '#10141a' }
   };
   function daSvg(o, W, H, th, standalone){
     const pad = { l: 46, r: standalone ? 40 : 26, t: 10, b: 30 };
-    const xlo = Math.floor(o.lo / 500) * 500, xhi = Math.ceil(o.hi / 500) * 500;
+    const xlo = Math.floor((o.xlo != null ? o.xlo : o.lo) / 500) * 500, xhi = Math.ceil(o.hi / 500) * 500, kft = !standalone && W < 600;
     const ys = []; for (let x = o.lo; x <= o.hi + 1; x += (o.hi - o.lo) / 40) ys.push(o.f(x / 1000));
     const dy = (o.dots || []).map(p => p.y).filter(y => y > Math.min(...ys) - 4 * o.step && y < Math.max(...ys) + 4 * o.step);
     const yloR = Math.min(...ys, ...dy), yhiR = Math.max(...ys, ...dy);
@@ -1304,32 +1315,33 @@
     const fs = standalone ? 15 : 12, font = standalone ? "font-family:'IBM Plex Mono',Menlo,monospace;" : '';
     let s = '<svg xmlns="' + NS + '" viewBox="0 0 ' + W + ' ' + H + '"' + (standalone ? ' width="' + W + '" height="' + H + '"' : ' height="' + H + '"') + '>';
     if (standalone) s += '<rect width="' + W + '" height="' + H + '" fill="' + th.bg + '"/>';
-    for (let x = xlo; x <= xhi; x += 500){ const maj = x % 1000 === 0; s += '<line x1="' + X(x) + '" x2="' + X(x) + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + (maj ? th.major : th.minor) + '"/>'; if (maj) s += '<text x="' + X(x) + '" y="' + (H - pad.b + fs + 4) + '" text-anchor="middle" style="' + font + 'font-size:' + fs + 'px;fill:' + th.text + '">' + x.toLocaleString('en-US') + '</text>'; }
-    for (let k = 0, y = ylo; y <= yhi + 1e-9; k++, y = ylo + k * o.step){ const lab = Math.abs(Math.round(y / o.labelEvery) * o.labelEvery - y) < 1e-6; s += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(y) + '" y2="' + Y(y) + '" stroke="' + (lab ? th.major : th.minor) + '"/>'; if (lab) s += '<text x="' + (pad.l - 6) + '" y="' + (Y(y) + fs / 3) + '" text-anchor="end" style="' + font + 'font-size:' + fs + 'px;fill:' + th.text + '">' + o.fmt(y) + '</text>'; }
+    for (let x = xlo; x <= xhi; x += 500){ const maj = x % 1000 === 0; s += '<line x1="' + X(x) + '" x2="' + X(x) + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + (maj ? th.major : th.minor) + '"/>'; if (maj) s += '<text x="' + X(x) + '" y="' + (H - pad.b + fs + 4) + '" text-anchor="middle" style="' + font + 'font-size:' + fs + 'px;fill:' + th.text + '">' + (kft ? x / 1000 : x.toLocaleString('en-US')) + '</text>'; }
+    for (let k = 0, y = ylo; y <= yhi + 1e-9; k++, y = ylo + k * o.step){ const lab = Math.abs(Math.round(y / o.labelEvery) * o.labelEvery - y) < 1e-6; const bold = o.boldEvery && Math.abs(Math.round(y / o.boldEvery) * o.boldEvery - y) < 1e-6; s += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(y) + '" y2="' + Y(y) + '" stroke="' + (bold ? th.bold : lab ? th.major : th.minor) + '"' + (bold ? ' stroke-width="1.8"' : '') + '/>'; if (lab) s += '<text x="' + (pad.l - 6) + '" y="' + (Y(y) + fs / 3) + '" text-anchor="end" style="' + font + 'font-size:' + fs + 'px;fill:' + th.text + '">' + o.fmt(y) + '</text>'; }
     if (o.dots) for (const p of o.dots) if (p.y >= ylo && p.y <= yhi && p.x >= xlo && p.x <= xhi) s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (standalone ? 4 : 3) + '" fill="#f5a623" fill-opacity="0.75"/>';
     let d = ''; for (let x = o.lo, i = 0; x <= o.hi + 1; x += (o.hi - o.lo) / 60, i++) d += (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(o.f(x / 1000)).toFixed(1);
     s += '<path d="' + d + '" fill="none" stroke="' + o.color + '" stroke-width="' + (standalone ? 4 : 3) + '" stroke-linecap="round"/>';
-    if (o.mark != null && o.mark >= o.lo && o.mark <= o.hi){ const mx = X(o.mark), my = Y(o.f(o.mark / 1000)); s += '<line x1="' + mx + '" x2="' + mx + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + th.mark + '" stroke-dasharray="5 4"/><line x1="' + pad.l + '" x2="' + mx + '" y1="' + my + '" y2="' + my + '" stroke="' + th.mark + '" stroke-dasharray="5 4"/><circle cx="' + mx + '" cy="' + my + '" r="5" fill="' + o.color + '" stroke="' + th.mark + '" stroke-width="1.5"/>'; }
+    if (o.mark != null && o.mark >= (o.xlo != null ? o.xlo : o.lo) && o.mark <= o.hi){ const mx = X(o.mark), onCurve = o.mark >= o.lo, my = Y(o.f(Math.max(o.mark, o.lo) / 1000)); s += '<line x1="' + mx + '" x2="' + mx + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + th.mark + '" stroke-dasharray="5 4"/>' + (onCurve ? '<line x1="' + pad.l + '" x2="' + mx + '" y1="' + my + '" y2="' + my + '" stroke="' + th.mark + '" stroke-dasharray="5 4"/><circle cx="' + mx + '" cy="' + my + '" r="5" fill="' + o.color + '" stroke="' + th.mark + '" stroke-width="1.5"/>' : ''); }
     return s + '</svg>';
   }
   function daOpts(which, withDots){
     const D = DAX, mark = Number($('daIn').value.replace(/,/g, '')) || null;
     if (which === 'ff') return { lo: D.lo, hi: D.hi, f: D.lineFF, step: 0.5, labelEvery: 0.5, fmt: v => v.toFixed(1), color: '#4d94f0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.ff })) : null };
-    return { lo: D.lo, hi: D.hi, f: D.curveT, step: 2, labelEvery: 2, fmt: v => Math.round(v), color: '#3fa7a0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.tas })) : null };
+    return { lo: D.loT, xlo: D.lo, hi: D.hi, f: D.curveT, step: 2, labelEvery: 2, boldEvery: 10, fmt: v => Math.round(v), color: '#3fa7a0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.tas })) : null };
   }
   function drawDA(){
     if (!DAX) return;
     const dots = $('showDots').checked;
     const W = Math.max(300, $('chDaFf').clientWidth || 600), H = Math.round(Math.min(380, Math.max(260, W * 0.55)));
+    const xu = W < 600 ? '1,000 ft' : 'ft';
     const leg = (c, n) => '<span style="color:' + c + '">━ expected</span>' + (dots && DAX.dots.length ? ' <span style="color:#f5a623">● this period (' + n + ')</span>' : '');
-    $('chDaFf').innerHTML = '<div class="ctitle"><span>Fuel flow, gph, vs. density altitude, ft &nbsp;' + leg('#4d94f0', DAX.dots.length) + '</span></div>' + daSvg(daOpts('ff', dots), W, H, THEMES.dark);
-    $('chDaTas').innerHTML = '<div class="ctitle"><span>True airspeed, kt, vs. density altitude, ft &nbsp;' + leg('#3fa7a0', DAX.dots.length) + '</span></div>' + daSvg(daOpts('tas', dots), W, H, THEMES.dark);
+    $('chDaFf').innerHTML = '<div class="ctitle"><span>Fuel flow, gph, vs. density altitude, ' + xu + ' &nbsp;' + leg('#4d94f0', DAX.dots.length) + '</span></div>' + daSvg(daOpts('ff', dots), W, H, THEMES.dark);
+    $('chDaTas').innerHTML = '<div class="ctitle"><span>True airspeed, kt, vs. density altitude, ' + xu + ' &nbsp;' + leg('#3fa7a0', DAX.dots.length) + '</span></div>' + daSvg(daOpts('tas', dots), W, H, THEMES.dark);
     const v = Number($('daIn').value.replace(/,/g, ''));
     const out = $('daOut');
     if (!$('daIn').value.trim()) out.innerHTML = 'expect <b class="fuel">—</b> gph · <b>—</b> KTAS';
     else if (!isFinite(v)) out.textContent = 'enter feet, e.g. 7500';
     else if (v < DAX.lo - 250 || v > DAX.hi + 250) out.textContent = 'outside your data (' + f0(DAX.lo) + ' to ' + f0(DAX.hi) + ' ft)';
-    else out.innerHTML = 'expect <b class="fuel">' + DAX.lineFF(v / 1000).toFixed(1) + '</b> gph · <b>' + Math.round(DAX.curveT(v / 1000)) + '</b> KTAS';
+    else out.innerHTML = 'expect <b class="fuel">' + DAX.lineFF(v / 1000).toFixed(1) + '</b> gph · ' + (v >= DAX.loT - 250 ? '<b>' + Math.round(DAX.curveT(v / 1000)) + '</b> KTAS' : 'no TAS curve below ' + f0(DAX.loT) + ' ft');
   }
   function saveCockpit(){
     if (!DAX) return;
@@ -1390,7 +1402,7 @@
         if (a.toIdx < 0 || a.airSec < 300){ skipped.push(f.name); continue; }
         const rec = summarize(a, f.name);
         added.push(rec);
-      } catch (e){ (/fewer than 60 rows/.test(e.message) ? skipped : failed).push(f.name); }
+      } catch (e){ if (/fewer than 60 rows/.test(e && e.message)) skipped.push(f.name); else failed.push({ f, why: (e && (e.name === 'NotReadableError' || e.name === 'NotFoundError')) ? 'the browser couldn’t read the file' : (e && e.message) || 'unreadable' }); }
       if (i % 5 === 4) await new Promise(r => setTimeout(r, 0));
     }
     if (added.length){
@@ -1398,12 +1410,16 @@
       const byFile = new Map(FL.map(f => [f.file, f])); added.forEach(r => byFile.set(r.file, r)); FL = Array.from(byFile.values());
     }
     const dup = files.length - added.length - skipped.length - failed.length;
-    st.className = 'loaded' + (failed.length ? ' warn' : '');
-    st.textContent = added.length + ' flight' + (added.length === 1 ? '' : 's') + ' added' +
-      (dup > 0 ? ', ' + dup + ' already stored' : '') +
-      (skipped.length ? ', ' + skipped.length + ' skipped (ground runs or fragments under 5 minutes in the air)' : '') +
-      (failed.length ? ', ' + failed.length + ' not readable as G1000 logs (' + failed.slice(0, 3).join(', ') + (failed.length > 3 ? '…' : '') + ')' : '') +
-      '. ' + FL.filter(f => f.airMin >= 5 && !f.example).length + ' flights stored on this device.';
+    const stored = FL.filter(f => f.airMin >= 5 && !f.example).length;
+    const sans = "font-family:'IBM Plex Sans',sans-serif";
+    let h = '<span style="color:var(--teal)">' + added.length + ' flight' + (added.length === 1 ? '' : 's') + ' added' + (dup > 0 ? ', ' + dup + ' already stored' : '') + '. ' + stored + ' flights stored on this device.</span>';
+    if (skipped.length) h += '<br><span style="color:var(--text-muted);' + sans + '">' + skipped.length + ' logs left out as expected: ground runs, avionics-only power-ups and fragments under 5 minutes in the air.</span>';
+    if (failed.length){
+      const why = {}; failed.forEach(x => { why[x.why] = (why[x.why] || 0) + 1; });
+      h += '<br><span style="color:var(--amber);' + sans + '">' + failed.length + ' couldn’t be read (' + Object.entries(why).map(([k, n]) => n + ': ' + esc(k)).join('; ') + '), e.g. ' + failed.slice(0, 2).map(x => esc(x.f.name)).join(', ') + '. Often the computer was still granting the browser access to the folder; trying again usually works.</span> <button class="btn" id="btnRetry" type="button" style="padding:4px 10px;font-size:12px">Try those ' + failed.length + ' again</button>';
+    }
+    st.className = 'loaded'; st.innerHTML = h;
+    if (failed.length) $('btnRetry').addEventListener('click', () => loadFiles(failed.map(x => x.f)));
     if (period == null) period = FL.length === 1 ? 'all' : '365';
     renderAll();
   }
@@ -1513,8 +1529,14 @@
     if (d === null){ $('rangeNote').textContent = 'type a date like 01-Dec-2025'; return; }
     $('rangeNote').textContent = '';
     if (id === 'from') fromDate = d; else toDate = d;
+    const today = isoDay(Date.now());
+    if (fromDate && toDate && fromDate > toDate) $('rangeNote').textContent = '“from” is after “to”';
+    else if ((fromDate && fromDate > today) || (toDate && toDate > today)) $('rangeNote').textContent = 'that’s in the future';
+    else if (fromDate && !toDate) $('rangeNote').textContent = 'to today';
+    else if (toDate && !fromDate) $('rangeNote').textContent = 'from your first flight';
     renderAll();
   }));
+  $('reqPerf').addEventListener('change', renderReq);
   $('btnCopyReq').addEventListener('click', async e => {
     const btn = e.currentTarget, txt = $('ffReq').textContent;
     let ok = false;
@@ -1559,6 +1581,26 @@
   $('btnDefaults').addEventListener('click', () => { const t = S.tail; S = Object.assign({}, DEFAULTS, { tail: t }); showSettings(); readSettings(); renderAll(); });
   let rz = 0, lastW = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rz); rz = setTimeout(renderAll, 150); });
 
+  // ---------- FAA registry lookup (hosted app's own function; aircraft and engine only) ----------
+  $('btnFaa').addEventListener('click', async () => {
+    const out = $('faaOut'), n = $('setTail').value.trim().toUpperCase();
+    if (!n){ out.textContent = 'Enter the tail number first.'; return; }
+    out.textContent = 'Looking up ' + n + ' in the FAA registry…';
+    try {
+      const r = await fetch('/.netlify/functions/faa?n=' + encodeURIComponent(n));
+      const d = await r.json().catch(() => ({ error: 'The lookup is only available on the hosted app.' }));
+      if (!r.ok || d.error){ out.textContent = d.error || ('Lookup failed (' + r.status + ').'); return; }
+      readSettings(); S.tail = d.n;
+      let msg = d.n + ': ' + [d.mfr, d.model].filter(Boolean).join(' ') + (d.year ? ' (' + d.year + ')' : '') + ' · engine ' + [d.engineMfr, d.engineModel].filter(Boolean).join(' ');
+      if (d.hp){ S.hp = d.hp; msg += ' · ' + d.hp + ' hp, filled in. Source: FAA registry; horsepower from the ' + d.hpSource + '.'; }
+      else msg += '. Source: FAA registry. Horsepower isn’t on the registry record and wasn’t found in the FAA engine file; enter it yourself.';
+      if (d.engineType && !/reciprocating/i.test(d.engineType)) msg += ' Note: engine type is ' + d.engineType + '; the lean-of-peak figures here are for piston engines.';
+      msg += ' Check LOP hp per gph: 14.9 fits 8.5:1 compression; compression ratio isn’t in FAA data.';
+      out.textContent = msg;
+      showSettings(); readSettings(); renderAll();
+    } catch (e){ out.textContent = 'Could not reach the lookup (it works on the hosted app, not in a preview).'; }
+  });
+
   // ---------- made-up example (summaries, plans and a reference baseline, all invented) ----------
   function makeExampleSet(){
     let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -1595,10 +1637,14 @@
     renderAll();
   }
   (async () => {
+    showSettings();
     loadUI();
     await restore();
     if (FL.length){ const old = FL.filter(f => !(f.v >= 4)).length; $('loaded').className = 'loaded' + (old ? ' warn' : ''); $('loaded').textContent = FL.length + ' flights stored on this device.' + (old ? ' ' + old + ' were stored by an earlier version: choose their logs again for the exact headwind/tailwind split.' : ' Add more logs any time.'); }
   })();
+
+  // ---- offline copy: on the hosted app only (not in previews), so the page opens with no signal ----
+  try { if ('serviceWorker' in navigator && /\.netlify\.app$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 
   // ---- open counter (App-Conventions §6b; Tally; silent, fails silently) ----
   fetch('https://tally.yuki.sh/counters/wamware/calibrating-plan-to-actual', { method: 'POST' })
