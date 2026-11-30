@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Calibrating your Plan to Actual Flight Data v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
+<!-- Calibrating your Plan to Actual Flight Data v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -389,7 +389,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.7.2</span>
+    <span class="ver mono">v0.7.3</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
 
@@ -517,7 +517,7 @@
             <button class="btn primary" id="btnSaveCharts" type="button">Save charts for the cockpit</button>
             <label class="unitrow" style="margin:0"><input type="checkbox" id="lightPng"> Save it with a light background (for printing)</label>
           </div>
-          <p class="hint" style="margin-top:8px">Saves one picture of both expected curves, gridded every 500 ft, 0.5 gph and 2 kt. Put it in ForeFlight Documents (it takes PNG images) or Photos. This page also works with no signal once you’ve opened it here with a connection: it keeps itself, your flights and your settings on this device. The picture is the backup if the browser ever clears its storage.</p>
+          <p class="hint" style="margin-top:8px">Makes one picture of both expected curves, gridded every 500 ft, 0.5 gph and 2 kt. On a Mac, iPhone or iPad it opens the share sheet: pick ForeFlight to put it in Documents (it takes PNG images), or Save Image for Photos. Elsewhere it downloads. This page also works with no signal once you’ve opened it here with a connection: it keeps itself, your flights and your settings on this device. The picture is the backup if the browser ever clears its storage.</p>
         </div>
       </section>
 
@@ -1317,7 +1317,7 @@
     if (standalone) s += '<rect width="' + W + '" height="' + H + '" fill="' + th.bg + '"/>';
     for (let x = xlo; x <= xhi; x += 500){ const maj = x % 1000 === 0; s += '<line x1="' + X(x) + '" x2="' + X(x) + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + (maj ? th.major : th.minor) + '"/>'; if (maj) s += '<text x="' + X(x) + '" y="' + (H - pad.b + fs + 4) + '" text-anchor="middle" style="' + font + 'font-size:' + fs + 'px;fill:' + th.text + '">' + (kft ? x / 1000 : x.toLocaleString('en-US')) + '</text>'; }
     for (let k = 0, y = ylo; y <= yhi + 1e-9; k++, y = ylo + k * o.step){ const lab = Math.abs(Math.round(y / o.labelEvery) * o.labelEvery - y) < 1e-6; const bold = o.boldEvery && Math.abs(Math.round(y / o.boldEvery) * o.boldEvery - y) < 1e-6; s += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(y) + '" y2="' + Y(y) + '" stroke="' + (bold ? th.bold : lab ? th.major : th.minor) + '"' + (bold ? ' stroke-width="1.8"' : '') + '/>'; if (lab) s += '<text x="' + (pad.l - 6) + '" y="' + (Y(y) + fs / 3) + '" text-anchor="end" style="' + font + 'font-size:' + fs + 'px;fill:' + th.text + '">' + o.fmt(y) + '</text>'; }
-    if (o.dots) for (const p of o.dots) if (p.y >= ylo && p.y <= yhi && p.x >= xlo && p.x <= xhi) s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (standalone ? 4 : 3) + '" fill="#f5a623" fill-opacity="0.75"/>';
+    if (o.dots) for (const p of o.dots) if (p.y >= ylo && p.y <= yhi && p.x >= xlo && p.x <= xhi && p.x >= (o.xlo != null ? o.xlo : o.lo)) s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (standalone ? 4 : 3) + '" fill="#f5a623" fill-opacity="0.75"/>';
     let d = ''; for (let x = o.lo, i = 0; x <= o.hi + 1; x += (o.hi - o.lo) / 60, i++) d += (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(o.f(x / 1000)).toFixed(1);
     s += '<path d="' + d + '" fill="none" stroke="' + o.color + '" stroke-width="' + (standalone ? 4 : 3) + '" stroke-linecap="round"/>';
     if (o.mark != null && o.mark >= (o.xlo != null ? o.xlo : o.lo) && o.mark <= o.hi){ const mx = X(o.mark), onCurve = o.mark >= o.lo, my = Y(o.f(Math.max(o.mark, o.lo) / 1000)); s += '<line x1="' + mx + '" x2="' + mx + '" y1="' + pad.t + '" y2="' + (H - pad.b) + '" stroke="' + th.mark + '" stroke-dasharray="5 4"/>' + (onCurve ? '<line x1="' + pad.l + '" x2="' + mx + '" y1="' + my + '" y2="' + my + '" stroke="' + th.mark + '" stroke-dasharray="5 4"/><circle cx="' + mx + '" cy="' + my + '" r="5" fill="' + o.color + '" stroke="' + th.mark + '" stroke-width="1.5"/>' : ''); }
@@ -1325,8 +1325,9 @@
   }
   function daOpts(which, withDots){
     const D = DAX, mark = Number($('daIn').value.replace(/,/g, '')) || null;
-    if (which === 'ff') return { lo: D.lo, hi: D.hi, f: D.lineFF, step: 0.5, labelEvery: 0.5, fmt: v => v.toFixed(1), color: '#4d94f0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.ff })) : null };
-    return { lo: D.loT, xlo: D.lo, hi: D.hi, f: D.curveT, step: 2, labelEvery: 2, boldEvery: 10, fmt: v => Math.round(v), color: '#3fa7a0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.tas })) : null };
+    const X0 = Math.max(2000, D.lo);
+    if (which === 'ff') return { lo: X0, hi: D.hi, f: D.lineFF, step: 0.5, labelEvery: 0.5, fmt: v => v.toFixed(1), color: '#4d94f0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.ff })) : null };
+    return { lo: D.loT, xlo: X0, hi: D.hi, f: D.curveT, step: 2, labelEvery: 2, boldEvery: 10, fmt: v => Math.round(v), color: '#3fa7a0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.tas })) : null };
   }
   function drawDA(){
     if (!DAX) return;
@@ -1385,12 +1386,19 @@
   const toPng = b => new Promise(res => { const r = new FileReader(); r.onload = () => res({ blob: b, url: r.result }); r.onerror = () => res({ blob: b, url: URL.createObjectURL(b) }); r.readAsDataURL(b); });
   function showPng(url, name, saved){
     let box = $('pngBox'); if (!box){ box = document.createElement('div'); box.id = 'pngBox'; $('btnSaveCharts').closest('.actions').after(box); }
-    box.innerHTML = '<p class="hint" style="margin:8px 0 4px">' + (saved ? 'Saved as <span class="mono">' + esc(name) + '</span> in your downloads. ' : '') + 'If it didn’t save, long-press (iPhone, iPad) or right-click (Mac) the picture and choose Save Image.</p><img src="' + url + '" alt="Expected fuel flow and TAS vs. density altitude" style="width:100%;max-width:420px;border:1px solid var(--bezel);border-radius:6px">';
+    box.innerHTML = '<p class="hint" style="margin:8px 0 4px">' + (saved === 'shared' ? 'Sent to where you picked. ' : saved ? 'Saved as <span class="mono">' + esc(name) + '</span> in your downloads. ' : '') + 'If it didn’t save, long-press (iPhone, iPad) or right-click (Mac) the picture and choose Save Image.</p><img src="' + url + '" alt="Expected fuel flow and TAS vs. density altitude" style="width:100%;max-width:420px;border:1px solid var(--bezel);border-radius:6px">';
   }
   function saveCockpit(){
     if (!DAX) return;
     const name = (S.tail || 'aircraft') + '-expected-cruise.png';
-    if (PNG && PNG.key === pngKey()){ saveFile(name, PNG.blob, PNG.url); showPng(PNG.url, name, true); return; }
+    if (PNG && PNG.key === pngKey()){
+      let file = null; try { file = new File([PNG.blob], name, { type: 'image/png' }); } catch (e) {}
+      if (!DL && file && navigator.canShare && navigator.canShare({ files: [file] })){
+        navigator.share({ files: [file], title: name }).then(() => showPng(PNG.url, name, 'shared')).catch(err => { if (!err || err.name !== 'AbortError') showPng(PNG.url, name, false); });
+        return;
+      }
+      saveFile(name, PNG.blob, PNG.url); showPng(PNG.url, name, true); return;
+    }
     // not ready yet: make it now and show it to save by hand (a late download can stall in Safari)
     const key = pngKey();
     buildCockpitPng($('lightPng').checked).then(toPng).then(p => { PNG = Object.assign(p, { key }); showPng(PNG.url, name, false); }).catch(() => {});
