@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Calibrating your Plan to Actual Flight Data v0.8.3 (30-Nov-2026): Choose a folder dropped (Cmd+A in the picker); one "Forget my stored data" for flights, plans and reference, with a confirm. v0.8.2 (30-Nov-2026): the log and plan Choose boxes get a dashed amber border. v0.8.1 (30-Nov-2026): settings open by default; sample has a blank configuration (its reference trimmed to 22-Jan-2021 on); Reload resets settings, period (All), panel DA and chart options; step 3 leads with loading the plan file, then A (Claude) / B (CSV) to make one; section 5 says historical (actual data) instead of expected; banner names the optional plan and baseline steps. v0.8 (30-Nov-2026): sample datasets from N211WP (96 flights of the last 12 months, 88 ForeFlight plans with distance and cruise TAS, 569 reference points) shown on first open with a banner; Reload sample datasets button; loading your own logs, plans or reference leaves the sample; made-up example removed. v0.7.7 (30-Nov-2026): offline copy (service worker) retired: with it installed Safari could not read chosen files; sw.js now removes itself and its cache. v0.7.6 (30-Nov-2026): file boxes are no longer cleared right after a choice (Safari lost access to the file: "I/O read operation failed"); a dropped file is read while the drop is still under way. v0.7.5 (30-Nov-2026): paste a plan file's contents (Safari read failures); ?nosw removes the offline copy for testing. v0.7.4 (30-Nov-2026): file reads retried (Safari "I/O read operation failed"), with a plain message; plans with tasApprox left out of the speed comparison. v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
+<!-- Calibrating your Plan to Actual Flight Data v0.8.4 (30-Nov-2026): Choose boxes back to a thin dashed border, in amber; reference baseline file dropped from step 5 (curves come from your stored flights). v0.8.3 (30-Nov-2026): Choose a folder dropped (Cmd+A in the picker); one "Forget my stored data" for flights, plans and reference, with a confirm. v0.8.2 (30-Nov-2026): the log and plan Choose boxes get a dashed amber border. v0.8.1 (30-Nov-2026): settings open by default; sample has a blank configuration (its reference trimmed to 22-Jan-2021 on); Reload resets settings, period (All), panel DA and chart options; step 3 leads with loading the plan file, then A (Claude) / B (CSV) to make one; section 5 says historical (actual data) instead of expected; banner names the optional plan and baseline steps. v0.8 (30-Nov-2026): sample datasets from N211WP (96 flights of the last 12 months, 88 ForeFlight plans with distance and cruise TAS, 569 reference points) shown on first open with a banner; Reload sample datasets button; loading your own logs, plans or reference leaves the sample; made-up example removed. v0.7.7 (30-Nov-2026): offline copy (service worker) retired: with it installed Safari could not read chosen files; sw.js now removes itself and its cache. v0.7.6 (30-Nov-2026): file boxes are no longer cleared right after a choice (Safari lost access to the file: "I/O read operation failed"); a dropped file is read while the drop is still under way. v0.7.5 (30-Nov-2026): paste a plan file's contents (Safari read failures); ?nosw removes the offline copy for testing. v0.7.4 (30-Nov-2026): file reads retried (Safari "I/O read operation failed"), with a plain message; plans with tasApprox left out of the speed comparison. v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -113,7 +113,7 @@
     text-align:center; font-size:13px; color:var(--text-muted); cursor:pointer; margin-bottom:10px;
     transition:border-color .15s ease, background .15s ease;
   }
-  .drop.key{ border:2px dashed var(--amber); background:rgba(245,166,35,0.06); color:var(--text-primary); }
+  .drop.key{ border:1px dashed var(--amber); background:rgba(245,166,35,0.06); color:var(--text-primary); }
   .drop.key:hover, .drop.key.over{ background:rgba(245,166,35,0.12); }
   .drop:hover, .drop.over{ border-color:var(--amber); background:rgba(245,166,35,0.05); color:var(--text-primary); }
   .drop b{ color:var(--amber); font-weight:500; }
@@ -394,7 +394,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.8.3</span>
+    <span class="ver mono">v0.8.4</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
@@ -509,12 +509,7 @@
         <div class="step-body">
           <h2>Your historical performance vs. density altitude</h2>
           <p class="msg">Am I operating my aircraft properly to get the performance it has delivered before?</p>
-          <p class="hint">All actual data, no book figures. The <b style="color:var(--text-primary);font-weight:500">historical</b> curves are fitted to what this airplane has flown in its current configuration: your own reference records (CSV with columns <span class="mono">date, da, ff, tas</span>) plus every stored flight since the last configuration change. Dots are the flights in the period you picked. Cruise at full throttle, lean of peak, steady stretches of 5 minutes or more; density altitude is worked out from each log’s pressure altitude and OAT.</p>
-          <label class="drop" id="dropRef" style="padding:10px 14px">
-            <input type="file" id="refFile" accept=".csv,text/csv">
-            <b>Choose a reference baseline</b> (.csv, optional) or drop it here
-          </label>
-          <div class="loaded" id="refStatus" role="status" aria-live="polite"></div>
+          <p class="hint">All actual data, no book figures. The <b style="color:var(--text-primary);font-weight:500">historical</b> curves are fitted to what this airplane has flown in its current configuration: every stored flight since the last configuration change. Dots are the flights in the period you picked. Cruise at full throttle, lean of peak, steady stretches of 5 minutes or more; density altitude is worked out from each log’s pressure altitude and OAT.</p>
           <div id="daBlock"></div>
           <div class="dacheck" id="daCheck">
             <span class="lbl">In flight? Enter the density altitude from the panel’s AUX page</span>
@@ -1275,7 +1270,7 @@
     const dots = lopFilter(fl.filter(f => ok(f) && !excluded(dayOf(f))).map(cruisePt));
     if (expFF.length < 5 || expT.length < 6){
       DAX = null;
-      el.innerHTML = '<p class="note">Not enough steady lean-of-peak cruise stretches in the current configuration to draw historical curves (needs 6). Load more logs, or a reference baseline.</p>';
+      el.innerHTML = '<p class="note">Not enough steady lean-of-peak cruise stretches in the current configuration to draw historical curves (needs 6). Load more logs.</p>';
       $('chDaFf').innerHTML = $('chDaTas').innerHTML = ''; $('daOut').textContent = ''; return;
     }
     const lineFF = fitPoly(expFF.map(p => p.da / 1000), expFF.map(p => p.y), 1);
@@ -1290,7 +1285,7 @@
     const dT = dotsT.length ? medianOf(dotsT.map(p => p.tas - curveT(p.da / 1000))) : null;
     const ktPerGph = S.k * 0.35, dTadj = dT != null ? dT - dF * ktPerGph : null;
     let h = '<div class="tiles">' +
-      tile('Historical curves from', refCur.length + logsCur.length, 'pts', (refCur.length ? refCur.length + ' reference + ' : '') + logsCur.length + ' from logs' + (cur ? ', since ' + fmtDate(cur.from) : '')) +
+      tile('Historical curves from', refCur.length + logsCur.length, 'pts', (refCur.length ? refCur.length + ' owner records + ' : '') + logsCur.length + ' from logs' + (cur ? ', since ' + fmtDate(cur.from) : '')) +
       (dots.length ? tile('Fuel flow vs. historical', (dF >= 0 ? '+' : '−') + Math.abs(dF).toFixed(2), 'gph', 'median, ' + dots.length + ' flights this period', 'fuel') : '') +
       (dots.length ? tile('TAS vs. historical', sgn(dT), 'kt', 'median at the same density altitude') : '') +
       (dots.length ? tile('TAS for that fuel flow', sgn(dTadj), 'kt', 'after allowing for the fuel flow difference', Math.abs(dTadj) <= 2 ? 'ok' : 'amb') : '') +
@@ -1476,7 +1471,7 @@
     renderAll();
   }
   const freshPick = id => $(id).addEventListener('click', () => { $(id).value = ''; });
-  ['file', 'planFile', 'refFile'].forEach(freshPick);
+  ['file', 'planFile'].forEach(freshPick);
   $('file').addEventListener('change', e => { loadFiles(Array.from(e.target.files)); });
   const wireDrop = (el, fn) => {
     ['dragenter', 'dragover'].forEach(t => el.addEventListener(t, e => { e.preventDefault(); el.classList.add('over'); }));
@@ -1556,25 +1551,6 @@
   });
   wireDrop($('dropPlan'), loadPlanFile);
 
-  // ---------- reference baseline file ----------
-  async function loadRef(list){
-    const f = list && list[0]; if (!f) return;
-    const pre = readText(f);
-    if (EXAMPLE) await leaveSample();
-    try {
-      REF = parseRefCsv(await pre);
-      try { localStorage.setItem(RKEY, JSON.stringify({ name: f.name, rows: REF })); } catch (e) {}
-      showRef(f.name); renderAll();
-    } catch (e){ $('refStatus').className = 'loaded warn'; $('refStatus').textContent = readFail(e) || (e && e.message) || 'Could not read that file.'; }
-  }
-  function showRef(name){
-    if (!REF.length){ $('refStatus').textContent = ''; return; }
-    const d = REF.map(r => r.date).filter(Boolean).sort();
-    $('refStatus').className = 'loaded';
-    $('refStatus').textContent = REF.length + ' reference points' + (name ? ' from ' + name : '') + (d.length ? ', ' + fmtDate(d[0]) + ' to ' + fmtDate(d[d.length - 1]) : '');
-  }
-  $('refFile').addEventListener('change', e => { loadRef(Array.from(e.target.files)); });
-  wireDrop($('dropRef'), loadRef);
 
   // ---------- saving a file: the artifact viewer's downloads capability when present, else a plain download (hosted page) ----------
   let DL = null;
@@ -1632,7 +1608,6 @@
     $('daIn').value = ''; $('showDots').checked = true; $('lightPng').checked = false;   // chart controls back to their defaults   // the sample is 12 months; show all of it
     showSettings();
     $('planStatus').className = 'loaded'; $('planStatus').textContent = PLANS.length + ' sample plans (' + SAMPLE.aircraft.tail + ', saved ForeFlight Flights with planned distance and cruise TAS)';
-    $('refStatus').className = 'loaded'; $('refStatus').textContent = REF.length + ' sample reference points (' + SAMPLE.aircraft.tail + ': the owner’s records and earlier logs, since 22-Jan-2021, its current configuration)';
     $('loaded').className = 'loaded'; $('loaded').textContent = '';
     showBanner();
     renderAll();
@@ -1640,7 +1615,7 @@
   async function leaveSample(){
     if (!EXAMPLE) return;
     EXAMPLE = false; S = USER_S || S; USER_S = null; showSettings();
-    $('planStatus').textContent = ''; $('refStatus').textContent = ''; $('faaOut').textContent = '';
+    $('planStatus').textContent = ''; $('faaOut').textContent = '';
     showBanner();
     loadUI(); await restore();
     $('loaded').className = 'loaded'; $('loaded').textContent = FL.length ? FL.length + ' flights stored on this device.' : '';
@@ -1648,16 +1623,16 @@
   function showBanner(){
     const el = $('sampleBanner');
     el.classList.toggle('hidden', !EXAMPLE);
-    if (EXAMPLE) el.innerHTML = '<b>Sample data:</b> ' + esc(SAMPLE.aircraft.tail) + ', a ' + esc(SAMPLE.aircraft.name.replace(/^Diamond Aircraft /, 'Diamond ')) + ' (' + esc(SAMPLE.aircraft.engine) + '), its last 12 months of flights and ForeFlight plans. To use your own: load your logs in step 1, then your ForeFlight plans in step 3 (optional, for step 4) and a reference baseline in step 5 (optional). Loading any of them replaces the sample; nothing of yours is changed. <button type="button" id="btnLeaveSample">Hide the sample</button>';
+    if (EXAMPLE) el.innerHTML = '<b>Sample data:</b> ' + esc(SAMPLE.aircraft.tail) + ', a ' + esc(SAMPLE.aircraft.name.replace(/^Diamond Aircraft /, 'Diamond ')) + ' (' + esc(SAMPLE.aircraft.engine) + '), its last 12 months of flights and ForeFlight plans. To use your own: load your logs in step 1, then your ForeFlight plans in step 3 (optional, for step 4). Loading any of them replaces the sample; nothing of yours is changed. <button type="button" id="btnLeaveSample">Hide the sample</button>';
     if (EXAMPLE) $('btnLeaveSample').addEventListener('click', () => { try { localStorage.setItem(SOFF, '1'); } catch (e) {} leaveSample(); });
   }
   $('btnExample').addEventListener('click', () => { try { localStorage.removeItem(SOFF); } catch (e) {} $('settings').open = true; enterSample(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   $('btnForget').addEventListener('click', async () => {
-    if (!confirm('Forget everything this app has stored in this browser: your flights (log summaries), ForeFlight plans and reference baseline? Your settings stay. Your log and plan files themselves aren’t touched.')) return;
+    if (!confirm('Forget everything this app has stored in this browser: your flights (log summaries) and ForeFlight plans? Your settings stay. Your log and plan files themselves aren’t touched.')) return;
     await dbClear(); FL = []; PLANS = []; REF = []; sessionFiles.clear(); if (EXAMPLE){ EXAMPLE = false; S = USER_S || S; USER_S = null; showSettings(); showBanner(); }
     try { localStorage.removeItem(PKEY); localStorage.removeItem(RKEY); } catch (e) {}
-    $('refStatus').textContent = ''; $('planStatus').textContent = '';
-    $('loaded').className = 'loaded'; $('loaded').textContent = 'Your stored flights, ForeFlight plans and reference baseline were cleared from this browser. Your settings are kept.';
+    $('planStatus').textContent = '';
+    $('loaded').className = 'loaded'; $('loaded').textContent = 'Your stored flights and ForeFlight plans were cleared from this browser. Your settings are kept.';
     renderAll();
   });
   ['setHp', 'setK', 'setTail', 'setLop', 'setBiasS', 'setBiasF', 'setArr', 'setPeriods'].forEach(id => $(id).addEventListener('change', () => { readSettings(); renderAll(); }));
@@ -1687,7 +1662,7 @@
   async function restore(){
     PLANS = []; REF = [];
     try { const p = JSON.parse(localStorage.getItem(PKEY)); if (p && p.plans) { PLANS = p.plans; showPlanStatus(p.source); } } catch (e) {}
-    try { const r = JSON.parse(localStorage.getItem(RKEY)); if (r && r.rows) { REF = r.rows; showRef(r.name); } } catch (e) {}
+    try { localStorage.removeItem(RKEY); } catch (e) {}
     FL = await dbAll();
     if (period == null) period = FL.length === 1 ? 'all' : '365';
     renderAll();
