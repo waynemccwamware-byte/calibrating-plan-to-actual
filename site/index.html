@@ -428,7 +428,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.8.12</span>
+    <span class="ver mono">v0.8.13</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
@@ -1444,9 +1444,19 @@
   }
   const toPng = b => new Promise(res => { const r = new FileReader(); r.onload = () => res({ blob: b, url: r.result }); r.onerror = () => res({ blob: b, url: URL.createObjectURL(b) }); r.readAsDataURL(b); });
   function showPng(url, name, saved){
+    // v0.8.13: after a save or share, just a one-line note (no picture in the page, per Wayne); the picture shows only when
+    // the save could not happen, so it can be saved by hand, or on request through "Show the picture"
     let box = $('pngBox'); if (!box){ box = document.createElement('div'); box.id = 'pngBox'; $('btnSaveCharts').closest('.actions').after(box); }
-    box.innerHTML = '<p class="hint" style="margin:8px 0 4px">' + (saved === 'shared' ? 'Sent to where you picked. ' : saved === 'desk-copied' ? 'Copied to your clipboard (paste with ⌘V or Ctrl+V into a note) and saved as <span class="mono">' + esc(name) + '</span> in your downloads. ' : saved === 'desk' ? 'Saved as <span class="mono">' + esc(name) + '</span> in your downloads. ' : saved ? 'Saved as <span class="mono">' + esc(name) + '</span> in your downloads. ' : '') + 'If it didn’t save, long-press (iPhone, iPad) or right-click (Mac) the picture and choose Save Image.</p><img src="' + url + '" alt="Historical fuel flow and TAS vs. density altitude" style="width:100%;max-width:420px;border:1px solid var(--bezel);border-radius:6px">';
+    const img = '<img src="' + url + '" alt="Historical fuel flow and TAS vs. density altitude" style="width:100%;max-width:420px;border:1px solid var(--bezel);border-radius:6px">';
+    const fn = '<span class="mono">' + esc(name) + '</span>';
+    const msg = saved === 'shared' ? 'Sent to where you picked.'
+      : saved === 'desk-copied' ? 'Copied to your clipboard (paste with ⌘V or Ctrl+V into a note) and saved as ' + fn + ' in your downloads.'
+      : saved ? 'Saved as ' + fn + ' in your downloads.' : '';
+    if (!saved){ box.innerHTML = '<p class="hint" style="margin:8px 0 4px">Long-press (iPhone, iPad) or right-click (Mac) the picture and choose Save Image.</p>' + img; return; }
+    box.innerHTML = '<p class="hint" style="margin:8px 0 4px">' + msg + ' <a href="#" id="pngShow">Show the picture</a></p>';
+    $('pngShow').addEventListener('click', e => { e.preventDefault(); box.innerHTML = '<p class="hint" style="margin:8px 0 4px">' + msg + ' If it didn’t save, long-press (iPhone, iPad) or right-click (Mac) the picture and choose Save Image.</p>' + img; });
   }
+
   function saveCockpit(){
     if (!DAX) return;
     const name = (S.tail || 'aircraft') + '-historical-cruise.png';
