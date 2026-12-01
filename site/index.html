@@ -234,6 +234,31 @@
     .drop, details.settings, .actions{ display:none !important; }
   }
   @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
+  /* ==== §3d Step cards: App Conventions, 01-Dec-2026. Keep last in this style block. ====
+     No outer box; circled number beside the title; card body uses the full width; little air. */
+  @media screen{
+    body{ padding-top:6px; }
+    .purpose-line{ margin-bottom:8px; }
+    .panel{ display:flex; flex-direction:column; gap:8px; }
+    .step{ display:block; position:relative; padding:10px 12px; background:var(--bg-panel);
+      border:1px solid var(--bezel-hi); border-radius:10px;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,0.03), 0 6px 18px rgba(0,0,0,0.25); }
+    .step-num{ flex:none; width:22px; height:22px; margin:0; display:inline-flex; align-items:center; justify-content:center;
+      font:500 11px 'IBM Plex Mono', monospace; color:var(--amber); border:1px solid var(--amber-dim); border-radius:50%; }
+    .step-head{ display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; margin-bottom:4px; }
+    .step-head h2{ margin:0; }
+    .step-sub{ font-size:11.5px; font-weight:400; color:var(--text-muted); }
+    /* older markup (number before .step-body): pin the number beside the title */
+    .step > .step-num{ position:absolute; left:12px; top:10px; }
+    .step > .step-num + .step-body > h2:first-of-type,
+    .step > .step-num + .step-body > .sec-head{ padding-left:30px; padding-top:2px; min-height:22px; }
+  }
+  @media screen and (max-width:560px){
+    .step{ padding:8px 10px; }
+    .step > .step-num{ left:10px; top:8px; }
+  }
+  .rec h4{ text-transform:none; letter-spacing:0; font-size:12px; }   /* mixed case, no all caps (§3d) */
+  /* ==== end §3d ==== */
 </style>
 
 <!-- GGP-FOOTER-CSS START v1.16 · 25-Nov-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
@@ -402,7 +427,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.8.9</span>
+    <span class="ver mono">v0.8.10</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
