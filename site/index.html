@@ -428,7 +428,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.8.13</span>
+    <span class="ver mono">v0.8.14</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
@@ -1403,16 +1403,38 @@
   }
   function buildCockpitPng(light){
     const th = light ? THEMES.light : THEMES.dark;
-    const W = 1100, CH = 640, top = 110, gap = 70, H = top + CH * 2 + gap + 60;
+    // v0.8.14: a lookup table above the charts, density altitude every 500 ft (same range and curves as the panel-DA readout)
+    const das = []; for (let d = Math.ceil((DAX.lo - 250) / 500) * 500; d <= Math.floor((DAX.hi + 250) / 500) * 500; d += 500) das.push(d);
+    const nG = das.length > 14 ? 3 : das.length > 6 ? 2 : 1, per = Math.ceil(das.length / nG), RH = 40, t0 = 110;
+    const W = 1100, CH = 640, gap = 70, top = t0 + (das.length ? 62 + per * RH + 54 : 0), H = top + CH * 2 + gap + 60;
     const strip = s => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
     const withDots = $('showDots').checked && DAX.dots.length > 0;   // v0.8.12: the picture shows the dots when the charts do
     const o1 = daOpts('ff', withDots), o2 = daOpts('tas', withDots); o1.mark = o2.mark = null;
     const tail = S.tail || 'Your aircraft';
     const sub = 'Actual data: full throttle, lean of peak, steady cruise · ' + (DAX.nRef + DAX.nLog) + ' points' + (DAX.from ? ', ' + fmtDate(DAX.from) + ' to ' + fmtDate(DAX.to) : '') + (DAX.cur ? ' · configuration since ' + fmtDate(DAX.cur.from) : '');
     const T = (x, y, txt, size, col, w) => '<text x="' + x + '" y="' + y + '" style="font-family:\'IBM Plex Sans\',Helvetica,Arial,sans-serif;font-size:' + size + 'px;font-weight:' + (w || 400) + ';fill:' + col + '">' + esc(txt) + '</text>';
+    const TM = (x, y, txt, size, col, w, anchor) => '<text x="' + x + '" y="' + y + '"' + (anchor ? ' text-anchor="' + anchor + '"' : '') + ' style="font-family:\'IBM Plex Mono\',Menlo,Consolas,monospace;font-size:' + size + 'px;font-weight:' + (w || 400) + ';fill:' + col + '">' + esc(txt) + '</text>';
+    let tbl = '';
+    if (das.length){
+      const gW = (W - 60) / nG, y0 = t0 + 54, noT = das.some(d => d < DAX.loT - 250);
+      tbl += T(30, t0 + 4, 'Expected at the panel\u2019s density altitude (from the curves below)', 19, th.title, 600);
+      for (let g = 0; g < nG; g++){
+        const x0 = 30 + g * gW;
+        if (g) tbl += '<line x1="' + (x0 - 8) + '" y1="' + (y0 - 26) + '" x2="' + (x0 - 8) + '" y2="' + (y0 + per * RH + 10) + '" stroke="' + th.major + '" stroke-width="1"/>';
+        tbl += TM(x0 + 150, y0, 'DA, ft', 16, th.text, 500, 'end') + TM(x0 + 245, y0, 'gph', 16, '#4d94f0', 500, 'end') + TM(x0 + gW - 30, y0, 'KTAS', 16, '#3fa7a0', 500, 'end');
+        das.slice(g * per, (g + 1) * per).forEach((d, i) => {
+          const y = y0 + (i + 1) * RH;
+          if (i % 2 === 0) tbl += '<rect x="' + (x0 + 4) + '" y="' + (y - RH + 10) + '" width="' + (gW - 24) + '" height="' + RH + '" fill="' + th.minor + '" opacity="0.6" rx="3"/>';
+          tbl += TM(x0 + 150, y, d.toLocaleString('en-US'), 26, th.title, 600, 'end') +
+            TM(x0 + 245, y, DAX.lineFF(d / 1000).toFixed(1), 26, '#4d94f0', 600, 'end') +
+            TM(x0 + gW - 30, y, d >= DAX.loT - 250 ? String(Math.round(DAX.curveT(d / 1000))) : '\u2014', 26, '#3fa7a0', 600, 'end');
+        });
+      }
+      if (noT) tbl += T(30, y0 + per * RH + 36, '\u2014 no TAS curve below ' + f0(DAX.loT) + ' ft', 15, th.text);
+    }
     const legDots = withDots ? T(560, 0, '● this period (' + DAX.dots.length + ' flights)', 17, '#f5a623', 600) : '';
     let svg = '<svg xmlns="' + NS + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><rect width="' + W + '" height="' + H + '" fill="' + th.bg + '"/>' +
-      T(30, 46, tail + ' historical cruise performance', 30, th.title, 600) + T(30, 80, sub, 17, th.text) +
+      T(30, 46, tail + ' historical cruise performance', 30, th.title, 600) + T(30, 80, sub, 17, th.text) + tbl +
       T(30, top + 4, 'Fuel flow, gph, vs. density altitude, ft', 19, '#4d94f0', 600) + legDots.replace('y="0"', 'y="' + (top + 4) + '"') +
       '<g transform="translate(10,' + (top + 14) + ')">' + strip(daSvg(o1, W - 20, CH - 20, th, true)) + '</g>' +
       T(30, top + CH + gap - 6, 'True airspeed, kt, vs. density altitude, ft', 19, '#3fa7a0', 600) + legDots.replace('y="0"', 'y="' + (top + CH + gap - 6) + '"') +
