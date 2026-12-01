@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Calibrating your Plan to Actual Flight Data v0.7.5 (30-Nov-2026): paste a plan file's contents (Safari read failures); ?nosw removes the offline copy for testing. v0.7.4 (30-Nov-2026): file reads retried (Safari "I/O read operation failed"), with a plain message; plans with tasApprox left out of the speed comparison. v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
+<!-- Calibrating your Plan to Actual Flight Data v0.7.6 (30-Nov-2026): file boxes are no longer cleared right after a choice (Safari lost access to the file: "I/O read operation failed"); a dropped file is read while the drop is still under way. v0.7.5 (30-Nov-2026): paste a plan file's contents (Safari read failures); ?nosw removes the offline copy for testing. v0.7.4 (30-Nov-2026): file reads retried (Safari "I/O read operation failed"), with a plain message; plans with tasApprox left out of the speed comparison. v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -389,7 +389,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.7.5</span>
+    <span class="ver mono">v0.7.6</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
 
@@ -1419,6 +1419,7 @@
 
   // ---------- loading logs ----------
   async function readText(f){
+    try { if (f._pre) return await f._pre; } catch (e0) {}
     try { return await f.text(); } catch (e1){
       await new Promise(r => setTimeout(r, 400));
       return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error || e1); r.readAsText(f); });
@@ -1466,13 +1467,15 @@
     if (period == null) period = FL.length === 1 ? 'all' : '365';
     renderAll();
   }
-  $('file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
-  $('folder').addEventListener('change', e => { loadFiles(Array.from(e.target.files).filter(f => /^log_.*\.csv$/i.test(f.name))); e.target.value = ''; });
+  const freshPick = id => $(id).addEventListener('click', () => { $(id).value = ''; });
+  ['file', 'folder', 'planFile', 'refFile'].forEach(freshPick);
+  $('file').addEventListener('change', e => { loadFiles(Array.from(e.target.files)); });
+  $('folder').addEventListener('change', e => { loadFiles(Array.from(e.target.files).filter(f => /^log_.*\.csv$/i.test(f.name))); });
   if (!('webkitdirectory' in document.createElement('input')) || /iPhone|iPad|iPod/.test(navigator.userAgent)) $('btnFolderLbl').classList.add('hidden');
   const wireDrop = (el, fn) => {
     ['dragenter', 'dragover'].forEach(t => el.addEventListener(t, e => { e.preventDefault(); el.classList.add('over'); }));
     ['dragleave', 'drop'].forEach(t => el.addEventListener(t, e => { e.preventDefault(); el.classList.remove('over'); }));
-    el.addEventListener('drop', e => fn(e.dataTransfer && e.dataTransfer.files));
+    el.addEventListener('drop', e => { const fs = Array.from((e.dataTransfer && e.dataTransfer.files) || []); if (fs.length === 1) fs[0]._pre = fs[0].text(); fn(fs); });
   };
   wireDrop($('drop'), loadFiles);
 
@@ -1535,7 +1538,7 @@
     try { const txt = await readText(f); setPlans(/\.csv$/i.test(f.name) || !/^\s*[\[{]/.test(txt) ? parsePlanCsv(txt) : JSON.parse(txt), f.name); renderAll(); }
     catch (e){ $('planStatus').className = 'loaded warn'; const rf = readFail(e); $('planStatus').textContent = rf ? rf + ' Or paste its contents below.' : ((e && e.message) || 'Could not read that plan file.'); if (rf) $('pasteBox').open = true; }
   }
-  $('planFile').addEventListener('change', e => { loadPlanFile(e.target.files); e.target.value = ''; });
+  $('planFile').addEventListener('change', e => { loadPlanFile(Array.from(e.target.files)); });
   $('btnPlanPaste').addEventListener('click', () => {
     const txt = $('planPaste').value.trim();
     if (!txt){ $('planStatus').className = 'loaded warn'; $('planStatus').textContent = 'Paste the file’s contents first.'; return; }
@@ -1559,7 +1562,7 @@
     $('refStatus').className = 'loaded';
     $('refStatus').textContent = REF.length + ' reference points' + (name ? ' from ' + name : '') + (d.length ? ', ' + fmtDate(d[0]) + ' to ' + fmtDate(d[d.length - 1]) : '');
   }
-  $('refFile').addEventListener('change', e => { loadRef(e.target.files); e.target.value = ''; });
+  $('refFile').addEventListener('change', e => { loadRef(Array.from(e.target.files)); });
   wireDrop($('dropRef'), loadRef);
 
   // ---------- saving a file: the artifact viewer's downloads capability when present, else a plain download (hosted page) ----------
