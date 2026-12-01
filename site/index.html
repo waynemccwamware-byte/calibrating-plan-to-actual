@@ -428,7 +428,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.8.11</span>
+    <span class="ver mono">v0.8.12</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
@@ -1405,15 +1405,17 @@
     const th = light ? THEMES.light : THEMES.dark;
     const W = 1100, CH = 640, top = 110, gap = 70, H = top + CH * 2 + gap + 60;
     const strip = s => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
-    const o1 = daOpts('ff', false), o2 = daOpts('tas', false); o1.mark = o2.mark = null;
+    const withDots = $('showDots').checked && DAX.dots.length > 0;   // v0.8.12: the picture shows the dots when the charts do
+    const o1 = daOpts('ff', withDots), o2 = daOpts('tas', withDots); o1.mark = o2.mark = null;
     const tail = S.tail || 'Your aircraft';
     const sub = 'Actual data: full throttle, lean of peak, steady cruise · ' + (DAX.nRef + DAX.nLog) + ' points' + (DAX.from ? ', ' + fmtDate(DAX.from) + ' to ' + fmtDate(DAX.to) : '') + (DAX.cur ? ' · configuration since ' + fmtDate(DAX.cur.from) : '');
     const T = (x, y, txt, size, col, w) => '<text x="' + x + '" y="' + y + '" style="font-family:\'IBM Plex Sans\',Helvetica,Arial,sans-serif;font-size:' + size + 'px;font-weight:' + (w || 400) + ';fill:' + col + '">' + esc(txt) + '</text>';
+    const legDots = withDots ? T(560, 0, '● this period (' + DAX.dots.length + ' flights)', 17, '#f5a623', 600) : '';
     let svg = '<svg xmlns="' + NS + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><rect width="' + W + '" height="' + H + '" fill="' + th.bg + '"/>' +
       T(30, 46, tail + ' historical cruise performance', 30, th.title, 600) + T(30, 80, sub, 17, th.text) +
-      T(30, top + 4, 'Fuel flow, gph, vs. density altitude, ft', 19, '#4d94f0', 600) +
+      T(30, top + 4, 'Fuel flow, gph, vs. density altitude, ft', 19, '#4d94f0', 600) + legDots.replace('y="0"', 'y="' + (top + 4) + '"') +
       '<g transform="translate(10,' + (top + 14) + ')">' + strip(daSvg(o1, W - 20, CH - 20, th, true)) + '</g>' +
-      T(30, top + CH + gap - 6, 'True airspeed, kt, vs. density altitude, ft', 19, '#3fa7a0', 600) +
+      T(30, top + CH + gap - 6, 'True airspeed, kt, vs. density altitude, ft', 19, '#3fa7a0', 600) + legDots.replace('y="0"', 'y="' + (top + CH + gap - 6) + '"') +
       '<g transform="translate(10,' + (top + CH + gap + 4) + ')">' + strip(daSvg(o2, W - 20, CH - 20, th, true)) + '</g>' +
       T(30, H - 20, 'Calibrating your Plan to Actual Flight Data · made ' + fmtDate(new Date().toISOString().slice(0, 10)) + ' · a planning aid; the POH governs', 14, th.text) + '</svg>';
     return new Promise((res, rej) => {
@@ -1430,7 +1432,7 @@
   // The picture is made ahead of time, so the save happens right inside the click (Safari stalls a download started later, leaving a .download file)
   let PNG = null, pngTimer = 0;
   const TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // iPadOS reports as a Mac
-  const pngKey = () => DAX ? [S.tail, $('lightPng').checked, DAX.lo, DAX.hi, DAX.loT, DAX.nRef, DAX.nLog, DAX.lineFF(5).toFixed(4), DAX.curveT(7).toFixed(4)].join('|') : '';
+  const pngKey = () => DAX ? [S.tail, $('lightPng').checked, $('showDots').checked, DAX.dots.length, DAX.dots.length ? DAX.dots[0].da + '/' + DAX.dots[DAX.dots.length - 1].da : '', DAX.lo, DAX.hi, DAX.loT, DAX.nRef, DAX.nLog, DAX.lineFF(5).toFixed(4), DAX.curveT(7).toFixed(4)].join('|') : '';
   function preparePng(){
     clearTimeout(pngTimer);
     pngTimer = setTimeout(() => {
