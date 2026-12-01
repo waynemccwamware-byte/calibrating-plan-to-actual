@@ -428,7 +428,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.8.14</span>
+    <span class="ver mono">v0.8.15</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
@@ -1461,8 +1461,38 @@
       if (!DAX) return;
       const key = pngKey();
       if (PNG && PNG.key === key) return;
-      buildCockpitPng($('lightPng').checked).then(toPng).then(p => { PNG = Object.assign(p, { key }); }).catch(() => {});
+      buildCockpitPng($('lightPng').checked).then(toPng).then(p => { PNG = Object.assign(p, { key }); return makePdf(p.url).then(pdf => { if (PNG && PNG.key === key) PNG.pdf = pdf; }); }).catch(() => {});
     }, 500);
+  }
+  // v0.8.15: a one-page PDF of the same picture, for iPhone/iPad: ForeFlight shows up in the share sheet for a PDF but not for a
+  // shared PNG (Wayne, 01-Dec-2026). Dependency-free: the picture is drawn as a JPEG into a minimal PDF.
+  function makePdf(url){
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0);
+        c.toBlob(jb => {
+          if (!jb) return rej(new Error('no jpeg'));
+          jb.arrayBuffer().then(buf => {
+            const jpg = new Uint8Array(buf), enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+            const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+            const pw = 612, ph = Math.round(612 * h / w), content = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+            add('%PDF-1.4\n');
+            offs[1] = len; add('1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n');
+            offs[2] = len; add('2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj\n');
+            offs[3] = len; add('3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources <</XObject <</Im0 4 0 R>>>> /Contents 5 0 R>> endobj\n');
+            offs[4] = len; add('4 0 obj <</Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + '>>\nstream\n'); add(jpg); add('\nendstream endobj\n');
+            offs[5] = len; add('5 0 obj <</Length ' + content.length + '>>\nstream\n' + content + '\nendstream endobj\n');
+            const xref = len; let x = 'xref\n0 6\n0000000000 65535 f \n'; for (let i = 1; i <= 5; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+            add(x + 'trailer <</Size 6 /Root 1 0 R>>\nstartxref\n' + xref + '\n%%EOF\n');
+            res(new Blob(parts, { type: 'application/pdf' }));
+          }).catch(rej);
+        }, 'image/jpeg', 0.92);
+      };
+      img.onerror = () => rej(new Error('image failed'));
+      img.src = url;
+    });
   }
   const toPng = b => new Promise(res => { const r = new FileReader(); r.onload = () => res({ blob: b, url: r.result }); r.onerror = () => res({ blob: b, url: URL.createObjectURL(b) }); r.readAsDataURL(b); });
   function showPng(url, name, saved){
@@ -1471,7 +1501,7 @@
     let box = $('pngBox'); if (!box){ box = document.createElement('div'); box.id = 'pngBox'; $('btnSaveCharts').closest('.actions').after(box); }
     const img = '<img src="' + url + '" alt="Historical fuel flow and TAS vs. density altitude" style="width:100%;max-width:420px;border:1px solid var(--bezel);border-radius:6px">';
     const fn = '<span class="mono">' + esc(name) + '</span>';
-    const msg = saved === 'shared' ? 'Sent to where you picked.'
+    const msg = saved === 'shared' ? 'Sent as a PDF to where you picked. For Photos, use Show the picture and long-press it.'
       : saved === 'desk-copied' ? 'Copied to your clipboard (paste with ⌘V or Ctrl+V into a note) and saved as ' + fn + ' in your downloads.'
       : saved ? 'Saved as ' + fn + ' in your downloads.' : '';
     if (!saved){ box.innerHTML = '<p class="hint" style="margin:8px 0 4px">Long-press (iPhone, iPad) or right-click (Mac) the picture and choose Save Image.</p>' + img; return; }
@@ -1490,6 +1520,11 @@
         let copied = false;
         try { if (navigator.clipboard && window.ClipboardItem){ navigator.clipboard.write([new ClipboardItem({ 'image/png': PNG.blob })]).then(() => { copied = true; showPng(PNG.url, name, 'desk-copied'); }).catch(() => {}); } } catch (e) {}
         saveFile(name, PNG.blob, PNG.url); showPng(PNG.url, name, 'desk'); return;
+      }
+      let pdfFile = null; try { if (PNG.pdf) pdfFile = new File([PNG.pdf], name.replace(/\.png$/, '.pdf'), { type: 'application/pdf' }); } catch (e) {}
+      if (!DL && pdfFile && navigator.canShare && navigator.canShare({ files: [pdfFile] })){
+        navigator.share({ files: [pdfFile], title: pdfFile.name }).then(() => showPng(PNG.url, name, 'shared')).catch(err => { if (!err || err.name !== 'AbortError') showPng(PNG.url, name, false); });
+        return;
       }
       if (!DL && file && navigator.canShare && navigator.canShare({ files: [file] })){
         navigator.share({ files: [file], title: name }).then(() => showPng(PNG.url, name, 'shared')).catch(err => { if (!err || err.name !== 'AbortError') showPng(PNG.url, name, false); });
