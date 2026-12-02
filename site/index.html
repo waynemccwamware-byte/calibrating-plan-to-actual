@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Calibrating your Plan to Actual Flight Data v0.8.9 (01-Dec-2026): see end of v0.8.8 entry. v0.8.8 (30-Nov-2026): simplified. Settings down to tail, pattern/approach time and configuration changes (horsepower, hp per gph, ForeFlight biases and the lean-of-peak box dropped: nothing used them). Step 4 opens with an On plan / Off plan verdict that names the fix (fuel flow bias, speed bias, or time outside cruise), then the tiles and one 'where the time goes' line; fuel histogram in gallons. Step 5 opens with its verdict; each flight is compared with curves fitted without it; tiles: Your baseline, fuel flow and TAS this period vs. baseline. Sample uses its flight logs only. Larger, sentence-case subheadings. Configuration changes box dropped (the baseline is every stored flight); step 2 titled Time Period. v0.8.9 (01-Dec-2026): FAA lookup runs by itself when the tail number changes (button dropped), remembered per tail; shows turbocharged or normally aspirated, inferred from the engine model name. Step 5 fuel flow and TAS tiles dropped (the charts tell it; the verdict carries the medians). Leaning method (GAMI sweep / Big pull) shown on each matched leg; new GAMI spread part in step 5 (latest, all sweeps, spread over time, per-cylinder table) from slow leans through peak; sample keeps its leaning data and adds the 26 earlier flights with a GAMI sweep (2021–2025), its period starting at its first recent flight; paste-the-plan-file box dropped (Safari reads files again since the offline copy was retired); sample plan line names its ForeFlight biases (speed +5%, fuel flow −3%); status lines wrap at words; tiles within limits show teal. v0.8.7 (30-Nov-2026): fuel flow tile and the What to change box dropped; the tiles say it. v0.8.6 (30-Nov-2026): fuel flow in gph, not per minute; setting renamed Suggested time for pattern/approach (default 5 min) and treated as fixed: actual flight time is compared with ETE + that time, planned fuel adds it at ForeFlight's fuel flow; A/B time-to-add options removed (speed bias, then what's left over). v0.8.5 (30-Nov-2026): planning box made consistent: speed bias and time to add shown as two options (keep bias + add, or new bias + add more); fuel flow "keep" says it is within 2%; taxi fuel and total fuel vs. ForeFlight rows; where the extra time goes. v0.8.4 (30-Nov-2026): Choose boxes back to a thin dashed border, in amber; reference baseline file dropped from step 5 (curves come from your stored flights). v0.8.3 (30-Nov-2026): Choose a folder dropped (Cmd+A in the picker); one "Forget my stored data" for flights, plans and reference, with a confirm. v0.8.2 (30-Nov-2026): the log and plan Choose boxes get a dashed amber border. v0.8.1 (30-Nov-2026): settings open by default; sample has a blank configuration (its reference trimmed to 22-Jan-2021 on); Reload resets settings, period (All), panel DA and chart options; step 3 leads with loading the plan file, then A (Claude) / B (CSV) to make one; section 5 says historical (actual data) instead of expected; banner names the optional plan and baseline steps. v0.8 (30-Nov-2026): sample datasets from N211WP (96 flights of the last 12 months, 88 ForeFlight plans with distance and cruise TAS, 569 reference points) shown on first open with a banner; Reload sample datasets button; loading your own logs, plans or reference leaves the sample; made-up example removed. v0.7.7 (30-Nov-2026): offline copy (service worker) retired: with it installed Safari could not read chosen files; sw.js now removes itself and its cache. v0.7.6 (30-Nov-2026): file boxes are no longer cleared right after a choice (Safari lost access to the file: "I/O read operation failed"); a dropped file is read while the drop is still under way. v0.7.5 (30-Nov-2026): paste a plan file's contents (Safari read failures); ?nosw removes the offline copy for testing. v0.7.4 (30-Nov-2026): file reads retried (Safari "I/O read operation failed"), with a plain message; plans with tasApprox left out of the speed comparison. v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
+<!-- Calibrating your Plan to Actual Flight Data v0.9 (01-Dec-2026): reads Avidyne Entegra engine data logs (Engine_YYMMDD_HHMMSS_out.log, Cirrus with Avidyne glass) alongside G1000 .csv logs. Their 6-s rows are filled to 1 s; ground speed from GPS positions, vertical speed from pressure altitude; times taken as UTC; no airspeed, so TAS chart, TAS column and wind split are left out for them (fuel flow vs. DA, plan vs. actual and GAMI spread work). A file holding a second logger session uses the one with the most engine time; a session that starts in the air is left out. v0.8.9 (01-Dec-2026): see end of v0.8.8 entry. v0.8.8 (30-Nov-2026): simplified. Settings down to tail, pattern/approach time and configuration changes (horsepower, hp per gph, ForeFlight biases and the lean-of-peak box dropped: nothing used them). Step 4 opens with an On plan / Off plan verdict that names the fix (fuel flow bias, speed bias, or time outside cruise), then the tiles and one 'where the time goes' line; fuel histogram in gallons. Step 5 opens with its verdict; each flight is compared with curves fitted without it; tiles: Your baseline, fuel flow and TAS this period vs. baseline. Sample uses its flight logs only. Larger, sentence-case subheadings. Configuration changes box dropped (the baseline is every stored flight); step 2 titled Time Period. v0.8.9 (01-Dec-2026): FAA lookup runs by itself when the tail number changes (button dropped), remembered per tail; shows turbocharged or normally aspirated, inferred from the engine model name. Step 5 fuel flow and TAS tiles dropped (the charts tell it; the verdict carries the medians). Leaning method (GAMI sweep / Big pull) shown on each matched leg; new GAMI spread part in step 5 (latest, all sweeps, spread over time, per-cylinder table) from slow leans through peak; sample keeps its leaning data and adds the 26 earlier flights with a GAMI sweep (2021–2025), its period starting at its first recent flight; paste-the-plan-file box dropped (Safari reads files again since the offline copy was retired); sample plan line names its ForeFlight biases (speed +5%, fuel flow −3%); status lines wrap at words; tiles within limits show teal. v0.8.7 (30-Nov-2026): fuel flow tile and the What to change box dropped; the tiles say it. v0.8.6 (30-Nov-2026): fuel flow in gph, not per minute; setting renamed Suggested time for pattern/approach (default 5 min) and treated as fixed: actual flight time is compared with ETE + that time, planned fuel adds it at ForeFlight's fuel flow; A/B time-to-add options removed (speed bias, then what's left over). v0.8.5 (30-Nov-2026): planning box made consistent: speed bias and time to add shown as two options (keep bias + add, or new bias + add more); fuel flow "keep" says it is within 2%; taxi fuel and total fuel vs. ForeFlight rows; where the extra time goes. v0.8.4 (30-Nov-2026): Choose boxes back to a thin dashed border, in amber; reference baseline file dropped from step 5 (curves come from your stored flights). v0.8.3 (30-Nov-2026): Choose a folder dropped (Cmd+A in the picker); one "Forget my stored data" for flights, plans and reference, with a confirm. v0.8.2 (30-Nov-2026): the log and plan Choose boxes get a dashed amber border. v0.8.1 (30-Nov-2026): settings open by default; sample has a blank configuration (its reference trimmed to 22-Jan-2021 on); Reload resets settings, period (All), panel DA and chart options; step 3 leads with loading the plan file, then A (Claude) / B (CSV) to make one; section 5 says historical (actual data) instead of expected; banner names the optional plan and baseline steps. v0.8 (30-Nov-2026): sample datasets from N211WP (96 flights of the last 12 months, 88 ForeFlight plans with distance and cruise TAS, 569 reference points) shown on first open with a banner; Reload sample datasets button; loading your own logs, plans or reference leaves the sample; made-up example removed. v0.7.7 (30-Nov-2026): offline copy (service worker) retired: with it installed Safari could not read chosen files; sw.js now removes itself and its cache. v0.7.6 (30-Nov-2026): file boxes are no longer cleared right after a choice (Safari lost access to the file: "I/O read operation failed"); a dropped file is read while the drop is still under way. v0.7.5 (30-Nov-2026): paste a plan file's contents (Safari read failures); ?nosw removes the offline copy for testing. v0.7.4 (30-Nov-2026): file reads retried (Safari "I/O read operation failed"), with a plain message; plans with tasApprox left out of the speed comparison. v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -428,9 +428,9 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.8.15</span>
+    <span class="ver mono">v0.9</span>
   </div>
-  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
+  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, Avidyne Entegra engine logs, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
 
   <div class="panel">
@@ -439,9 +439,9 @@
       <div class="step-num">1</div>
       <div class="step-body">
         <h2>Load flight logs</h2>
-        <p class="hint">From the SD card's <span class="mono">data_log</span> folder (open it in the file picker and press Cmd+A, or Ctrl+A on Windows, to take every log) (files like <span class="mono">log_261120_123731_KHWD.csv</span>), or a bulk download from a service such as FlySto. Each flight is boiled down to a short summary and kept in this browser, so next time you only add new logs.</p>
+        <p class="hint">From the SD card's <span class="mono">data_log</span> folder (open it in the file picker and press Cmd+A, or Ctrl+A on Windows, to take every log) (files like <span class="mono">log_261120_123731_KHWD.csv</span>), or a bulk download from a service such as FlySto. Avidyne Entegra engine logs (Cirrus SR20/SR22 with Avidyne glass) work too: files like <span class="mono">Engine_251206_203839_out.log</span>. They record no airspeed, so with them the true airspeed and wind parts stay empty. Each flight is boiled down to a short summary and kept in this browser, so next time you only add new logs.</p>
         <label class="drop key" id="drop">
-          <input type="file" id="file" accept=".csv,text/csv" multiple>
+          <input type="file" id="file" accept=".csv,text/csv,.log" multiple>
           <b>Choose log files</b> (select as many as you like) or drop them here
         </label>
         <div class="actions">
@@ -604,7 +604,99 @@
     tas: ['tas'], trk: ['trk'], hdg: ['hdg'], wndSpd: ['wndspd'], wndDr: ['wnddr'], magVar: ['magvar'], afcs: ['afcson']
   };
   function splitLine(line){ return line.split(','); }
+  // Avidyne Entegra engine data logs (Cirrus SR20/SR22, about 2003–2008, and Entegra retrofits): files like Engine_251206_203839_out.log.
+  // Line 1 "Avidyne Engine Data Log; DAU Software ID: nnn", line 2 the start date and time ("12/6/25 20:11:39"), line 3 quoted column names,
+  // then one row every 6 s: TIME, LAT, LON, PALT (pressure altitude), DALT, E1–E6 (EGT), C1–C6 (CHT), OILT, OILP, RPM, OAT (°C), MAP, FF, USED, ...
+  // No airspeed, ground speed or vertical speed: ground speed comes from the GPS positions, vertical speed from pressure altitude, and there is no TAS.
+  // Times are taken as UTC (the DAU keeps GPS time; the power-up times in these logs only make sense as UTC).
+  // Rows are filled in to one per second so the analysis below, written for the G1000's 1-second rows, applies unchanged.
+  function parseAvidyne(text, fileName){
+    const lines = text.split(/\r?\n/);
+    const sw = (/DAU Software ID:\s*(\S+)/i.exec(lines[0]) || [])[1] || '';
+    const dm = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{1,2}):(\d{2}):(\d{2})/.exec(lines[1] || '');
+    let hdrIdx = -1;
+    for (let i = 1; i < Math.min(lines.length, 10); i++) if (/^"?TIME"?\s*,/i.test(lines[i])) { hdrIdx = i; break; }
+    if (!dm || hdrIdx < 0) throw new Error("This Avidyne log has no start date or column header in its first lines.");
+    const yr = +dm[3] < 100 ? 2000 + (+dm[3]) : +dm[3];
+    const date = yr + '-' + String(dm[1]).padStart(2, '0') + '-' + String(dm[2]).padStart(2, '0');
+    const names = lines[hdrIdx].split(',').map(s => s.replace(/"/g, '').trim().toUpperCase());
+    const ix = k => names.indexOf(k);
+    const iT = ix('TIME'), iLat = ix('LAT'), iLon = ix('LON'), iPa = ix('PALT'), iOat = ix('OAT'), iFF = ix('FF'),
+          iOilT = ix('OILT'), iOilP = ix('OILP'), iRpm = ix('RPM'), iMap = ix('MAP'), iAmp = ix('AMP1'), iV = ix('MBUS');
+    const egtI = [], chtI = [];
+    for (let c = 1; c <= 9; c++){ if (ix('E' + c) >= 0) egtI.push(ix('E' + c)); if (ix('C' + c) >= 0) chtI.push(ix('C' + c)); }
+    if (iT < 0 || iFF < 0) throw new Error('This Avidyne log has no TIME or FF column.');
+    const num = (f, j) => { if (j < 0) return null; const s = (f[j] || '').replace(/"/g, '').trim(); if (s === '') return null; const v = Number(s); return isFinite(v) ? v : null; };
+    // raw 6-second samples, with the logger's "no data" values set aside
+    // A file can hold more than one session: the logger sometimes restarts and carries on in the same file, its clock jumping
+    // forward or back (seen in flight, at cruise altitude). Each session is kept apart and the one with the most engine time is used.
+    const segs = [[]];
+    let lastT = -1, dayOffset = 0;
+    for (let i = hdrIdx + 1; i < lines.length; i++){
+      const f = lines[i].split(',');
+      const m = /^(\d{1,2}):(\d{2}):(\d{2})/.exec((f[iT] || '').trim());
+      if (!m) continue;
+      let sec = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + dayOffset;
+      if (lastT >= 0 && sec < lastT && sec + 86400 - lastT <= 600){ dayOffset += 86400; sec += 86400; }   // past midnight UTC
+      if (sec === lastT) continue;                                                                       // duplicate
+      if (lastT >= 0 && (sec < lastT || sec - lastT > 1800)){ segs.push([]); dayOffset = 0; sec = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]); }
+      lastT = sec;
+      const lat = num(f, iLat), lon = num(f, iLon), pa = num(f, iPa), oat = num(f, iOat);
+      const gpsOk = lat != null && lon != null && (Math.abs(lat) > 0.01 || Math.abs(lon) > 0.01);
+      const temp = (j, lo, hi) => { const v = num(f, j); return v != null && v > lo && v < hi ? v : null; };
+      segs[segs.length - 1].push({
+        s: sec, clock: m[1].padStart(2, '0') + ':' + m[2] + ':' + m[3],
+        lat: gpsOk ? lat : null, lon: gpsOk ? lon : null,
+        pa: pa != null && pa > -2000 && pa < 40000 ? pa : null,
+        oat: oat != null && oat > -55 && oat < 60 ? oat : null,
+        ff: (v => v != null && v >= 0 && v < 60 ? v : null)(num(f, iFF)),
+        oilT: temp(iOilT, -40, 400), oilP: (v => v != null && v >= 0 && v < 200 ? v : null)(num(f, iOilP)),
+        rpm: (v => v != null && v >= 0 && v < 4000 ? v : null)(num(f, iRpm)), map: (v => v != null && v > 0 && v < 60 ? v : null)(num(f, iMap)),
+        amp: num(f, iAmp), volt: num(f, iV),
+        egt: egtI.map(j => temp(j, 0, 1900)), cht: chtI.map(j => temp(j, 0, 700))
+      });
+    }
+    const engRows = sg => sg.filter(r => r.rpm != null && r.rpm > 500).length;
+    const pick = segs.reduce((b, sg) => engRows(sg) > engRows(b) ? sg : b, segs[0]);
+    const raw = pick;
+    if (raw.length < 10) throw new Error('The log has fewer than 60 rows of data, too short to debrief.');
+    const t0 = raw[0].s;
+    // a session that starts in the air (the logger restarted in flight) has no takeoff to time from: left out
+    // ground speed at each sample: GPS distance across the neighbouring samples (about 12 s)
+    for (let k = 0; k < raw.length; k++){
+      const a = raw[Math.max(0, k - 1)], b = raw[Math.min(raw.length - 1, k + 1)];
+      raw[k].gs = (a !== b && a.lat != null && b.lat != null && b.s - a.s <= 30) ? nm(a.lat, a.lon, b.lat, b.lon) / ((b.s - a.s) / 3600) : null;
+      if (raw[k].gs != null && raw[k].gs > 400) raw[k].gs = null;
+    }
+    const head = raw.slice(0, 6).filter(r => r.gs != null);
+    const inAir = head.length >= 2 && head.every(r => r.gs > 60);
+    // one row per second: straight-line fill between samples up to 30 s apart; across a longer gap, the next sample follows directly
+    const lerp = (x, y, w) => (x == null || y == null) ? (w < 0.5 ? x : y) : x + (y - x) * w;
+    const rows = [];
+    const toClock = s => { s = ((s % 86400) + 86400) % 86400; return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, '0')).join(':'); };
+    const mk = (A, B, w, sec) => ({
+      t: sec - t0, clock: toClock(sec),
+      lat: lerp(A.lat, B.lat, w), lon: lerp(A.lon, B.lon, w), altB: lerp(A.pa, B.pa, w), baro: 29.92, altMSL: null,
+      ias: null, gs: lerp(A.gs, B.gs, w), vs: null, oat: lerp(A.oat, B.oat, w),
+      ff: lerp(A.ff, B.ff, w), oilT: lerp(A.oilT, B.oilT, w), oilP: lerp(A.oilP, B.oilP, w), map: lerp(A.map, B.map, w), rpm: lerp(A.rpm, B.rpm, w),
+      fqL: null, fqR: null, tas: null, trk: null, hdg: null, wndSpd: null, wndDr: null, magVar: null,
+      cht: A.cht.map((v, c) => lerp(v, B.cht[c], w)), egt: A.egt.map((v, c) => lerp(v, B.egt[c], w))
+    });
+    for (let k = 0; k < raw.length; k++){
+      const A = raw[k], B = raw[k + 1];
+      rows.push(mk(A, A, 0, A.s));
+      if (B && B.s - A.s <= 30) for (let s = A.s + 1; s < B.s; s++) rows.push(mk(A, B, (s - A.s) / (B.s - A.s), s));
+    }
+    // a later session's date is unknown (only the file's start date is written): it is dated by the file and its clock
+    rows[0].date = date; rows[0].utcOfs = '';
+    rows[0].clock = raw[0].clock;
+    if (rows.length < 60) throw new Error('The log has fewer than 60 rows of data, too short to debrief.');
+    return { rows, meta: { airframe_name: 'Avidyne Entegra engine data log', system_id: sw ? 'DAU ' + sw : '' }, nCht: chtI.length, nEgt: egtI.length,
+             have: { time: iT, lat: iLat, lon: iLon, altB: iPa, oat: iOat, ff: iFF, oilT: iOilT, oilP: iOilP, rpm: iRpm, map: iMap },
+             source: 'avidyne', noTas: true, inAir, sessions: segs.length, dep: null, date, utcOfs: '' };
+  }
   function parseLog(text, fileName){
+    if (/^\uFEFF?\s*Avidyne Engine Data Log/i.test(text.slice(0, 200))) return parseAvidyne(text, fileName);
     const lines = text.split(/\r?\n/);
     let meta = {}, hdrIdx = -1;
     for (let i = 0; i < Math.min(lines.length, 20); i++){
@@ -949,7 +1041,8 @@
     let hwS = 0, twS = 0;
     for (const s of A.segs) if (s.p === 'cruise') for (let i = s.a + 1; i <= s.b; i++){ const r = R[i]; if (r.tas == null || r.gs == null) continue; const d = r.tas - r.gs; if (d > 0) hwS += A.dt[i]; else if (d < 0) twS += A.dt[i]; }
     return {
-      file, v: 4, windMin: [round(hwS / 60), round(twS / 60)], date: L.date, dep: L.dep, airframe: L.meta.airframe_name || '', sysId: L.meta.system_id || '',
+      file, v: 4, windMin: L.noTas ? null : [round(hwS / 60), round(twS / 60)], date: L.date, dep: L.dep, airframe: L.meta.airframe_name || '', sysId: L.meta.system_id || '',
+      src: L.source || 'g1000', noTas: !!L.noTas,
       takeoffUtc: utcOf(L, A.toIdx), landingUtc: utcOf(L, A.ldgIdx), startUtc: utcOf(L, A.firstOn),
       engMin: round(A.engSec / 60), airMin: round(A.airSec / 60), gal: round(A.gal, 2), airGal: round(airGal, 2),
       groundGal: round(A.gal - airGal, 2), fqStart: round(A.fqStart), fqEnd: round(A.fqEnd), dist: round(A.dist, 0), maxAlt: round(A.maxAlt, 0),
@@ -1173,7 +1266,7 @@
       if (f.windMin && (f.windMin[0] || f.windMin[1])){ h += f.windMin[0]; t += f.windMin[1]; nExact++; }
       else if (f.cruise && f.cruise.hw != null && f.cruise.min){ if (f.cruise.hw > 0) h += f.cruise.min; else t += f.cruise.min; nEst++; }
     }
-    if (h + t < 10){ el.innerHTML = '<p class="note">Not enough cruise time in this period.</p>'; return; }
+    if (h + t < 10){ el.innerHTML = fl.length && fl.every(f => f.noTas) ? '<p class="note">No wind split: these logs (Avidyne Entegra engine data) record no airspeed, so headwind and tailwind can’t be told apart.</p>' : '<p class="note">Not enough cruise time in this period.</p>'; return; }
     const share = h / (h + t);
     const hwMed = medianOf(fl.filter(f => f.cruise).map(f => f.cruise.hw));
     const netHead = fl.filter(f => f.cruise && f.cruise.hw != null), nHead = netHead.filter(f => f.cruise.hw > 0).length;
@@ -1267,42 +1360,44 @@
     const el = $('daBlock');
     const cur = currentConfig();
     const inCur = day => !(day && excluded(day)) && (!cur || !day || day >= cur.from);
-    const ok = f => f.cruise && f.cruise.da != null && f.cruise.steady && f.cruise.ff && f.cruise.tas;
+    const ok = f => f.cruise && f.cruise.da != null && f.cruise.steady && f.cruise.ff;   // TAS optional (Avidyne logs have none)
     const logsCur = lopFilter(FL.filter(f => ok(f) && inCur(dayOf(f))).map(cruisePt));
     const refCur = REF.filter(r => inCur(r.date));
     const expFF = refCur.filter(r => r.ff != null).map(r => ({ da: r.da, y: r.ff })).concat(logsCur.map(p => ({ da: p.da, y: p.ff })));
     // TAS fits from 4,000 ft DA up: cruise lower than that is rare, and the few points there bend a curve that should be flat
     const T_MIN = 4000;
-    const expT = refCur.filter(r => r.tas != null).map(r => ({ da: r.da, y: r.tas })).concat(logsCur.map(p => ({ da: p.da, y: p.tas }))).filter(p => p.da >= T_MIN);
+    const expT = refCur.filter(r => r.tas != null).map(r => ({ da: r.da, y: r.tas })).concat(logsCur.map(p => ({ da: p.da, y: p.tas }))).filter(p => p.da >= T_MIN && p.y != null);
     const dots = lopFilter(fl.filter(f => ok(f) && !excluded(dayOf(f))).map(cruisePt));
-    if (expFF.length < 5 || expT.length < 6){
+    const hasT = expT.length >= 6;
+    if (expFF.length < 5 || (!hasT && logsCur.some(p => p.tas != null))){
       DAX = null;
       el.innerHTML = '<p class="note">Not enough steady lean-of-peak cruise stretches to draw historical curves (needs 6). Load more logs.</p>';
       $('chDaFf').innerHTML = $('chDaTas').innerHTML = ''; $('daOut').textContent = ''; return;
     }
     const lineFF = fitPoly(expFF.map(p => p.da / 1000), expFF.map(p => p.y), 1);
-    const curveT = fitPoly(expT.map(p => p.da / 1000), expT.map(p => p.y), 2);
+    const curveT = hasT ? fitPoly(expT.map(p => p.da / 1000), expT.map(p => p.y), 2) : null;
     const all = expFF.map(p => p.da).concat(expT.map(p => p.da));
     const lo = Math.min(...all), hi = Math.max(...all);
     const days = refCur.map(r => r.date).concat(logsCur.map(p => p.day)).filter(Boolean).sort();
-    const loT = Math.max(T_MIN, Math.min(...expT.map(p => p.da)));
+    const loT = hasT ? Math.max(T_MIN, Math.min(...expT.map(p => p.da))) : Infinity;   // Infinity: no TAS curve anywhere
     DAX = { lineFF, curveT, lo, hi, loT, nRef: refCur.length, nLog: logsCur.length, cur, from: days[0], to: days[days.length - 1], dots };
     // each flight is checked against curves fitted without it, so it is never compared with itself
     const others = (pts, p) => p.id == null ? pts : pts.filter(q => q.id !== p.id);
     const expFFi = refCur.filter(r => r.ff != null).map(r => ({ da: r.da, y: r.ff })).concat(logsCur.map(p => ({ da: p.da, y: p.ff, id: p.id })));
-    const expTi = refCur.filter(r => r.tas != null).map(r => ({ da: r.da, y: r.tas })).concat(logsCur.map(p => ({ da: p.da, y: p.tas, id: p.id }))).filter(p => p.da >= T_MIN);
+    const expTi = refCur.filter(r => r.tas != null).map(r => ({ da: r.da, y: r.tas })).concat(logsCur.map(p => ({ da: p.da, y: p.tas, id: p.id }))).filter(p => p.da >= T_MIN && p.y != null);
     const fitWithout = (pts, p, deg) => { const o = others(pts, p); return o.length > deg + 3 ? fitPoly(o.map(q => q.da / 1000), o.map(q => q.y), deg) : null; };
     const resF = dots.map(p => { const f = fitWithout(expFFi, p, 1); return f ? p.ff - f(p.da / 1000) : null; }).filter(v => v != null);
     const dotsT = dots.filter(p => p.da >= loT);
-    const resT = dotsT.map(p => { const f = fitWithout(expTi, p, 2); return f ? p.tas - f(p.da / 1000) : null; }).filter(v => v != null);
+    const resT = hasT ? dotsT.filter(p => p.tas != null).map(p => { const f = fitWithout(expTi.filter(q => q.y != null), p, 2); return f ? p.tas - f(p.da / 1000) : null; }).filter(v => v != null) : [];
     const dF = resF.length ? medianOf(resF) : null, dT = resT.length ? medianOf(resT) : null;
     let h = '';
     const tiles = '<div class="tiles">' +
       tile('Your baseline', refCur.length + logsCur.length, 'flights', 'steady lean-of-peak cruise' + (cur ? ' since ' + fmtDate(cur.from) : '') + (days.length ? ', ' + fmtDate(days[0]) + ' to ' + fmtDate(days[days.length - 1]) : '')) +
       '</div>';
-    if (dF != null && dT != null){
+    if (dF != null && (dT != null || !hasT)){
       let v;
-      if (Math.abs(dF) <= 0.25 && Math.abs(dT) <= 2) v = '<p class="note good"><b>On the numbers.</b> At the density altitudes you flew, fuel flow and TAS came out where your airplane’s own record says they should (median fuel flow ' + (dF >= 0 ? '+' : '−') + Math.abs(dF).toFixed(1) + ' gph, TAS ' + sgn(dT) + ' kt against the baseline, ' + resF.length + ' flights).';
+      if (dT == null && Math.abs(dF) <= 0.25) v = '<p class="note good"><b>On the numbers.</b> At the density altitudes you flew, fuel flow came out where your airplane’s own record says it should (median ' + (dF >= 0 ? '+' : '−') + Math.abs(dF).toFixed(1) + ' gph against the baseline, ' + resF.length + ' flights). These logs record no airspeed, so TAS isn’t checked.';
+      else if (dT != null && Math.abs(dF) <= 0.25 && Math.abs(dT) <= 2) v = '<p class="note good"><b>On the numbers.</b> At the density altitudes you flew, fuel flow and TAS came out where your airplane’s own record says they should (median fuel flow ' + (dF >= 0 ? '+' : '−') + Math.abs(dF).toFixed(1) + ' gph, TAS ' + sgn(dT) + ' kt against the baseline, ' + resF.length + ' flights).';
       else {
         const bits = [];
         if (dF < -0.25) bits.push('fuel flow ran ' + Math.abs(dF).toFixed(1) + ' gph under the baseline (less power: partial throttle, or leaned deeper than usual)');
@@ -1327,6 +1422,7 @@
     const inP = new Set(fl.filter(f => f.sweep).map(f => f.file));
     const nPull = fl.filter(f => f.lopBasis === 'pull').length, nSweep = fl.filter(f => f.sweep).length;
     let h = '<p class="note">Fuel flow difference between the first and last cylinder to peak, from a slow lean through peak. GAMI calls under <b>0.5 gph</b> well balanced. <span class="src">Basis: calculated from the logs; the 0.5 gph mark is from GAMI’s Lean Test page. Only slow sweeps count (45 s or more, every cylinder peaking); a big pull is too quick. This period: ' + nSweep + ' sweep' + (nSweep === 1 ? '' : 's') + ', ' + nPull + ' big pull' + (nPull === 1 ? '' : 's') + '.</span></p>';
+    if (fl.some(f => f.src === 'avidyne')) h = h.replace('</span></p>', ' Avidyne logs record every 6 s rather than every second, so peaks and spreads from them are less precise.</span></p>');
     if (!all.length){ el.innerHTML = h + '<p class="note"><span class="src">No sweeps in the stored flights yet. To get one: in level cruise, start about 2 gph rich of peak and lean slowly (about 0.1 gph every few seconds) to well lean of peak.</span></p>'; return; }
     const last = all[all.length - 1], sp = all.map(f => f.sweep.spread), over = sp.filter(v => v >= 0.5).length;
     const order = f => { const p = f.sweep.pkFF.map((v, i) => [v, i + 1]).filter(x => x[0] != null).sort((a, b) => a[0] - b[0]); return p.length ? '#' + p[0][1] + ' first, #' + p[p.length - 1][1] + ' last' : ''; };
@@ -1383,7 +1479,7 @@
     const D = DAX, mark = Number($('daIn').value.replace(/,/g, '')) || null;
     const X0 = Math.max(2000, D.lo);
     if (which === 'ff') return { lo: X0, hi: D.hi, f: D.lineFF, step: 0.5, labelEvery: 0.5, fmt: v => v.toFixed(1), color: '#4d94f0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.ff })) : null };
-    return { lo: D.loT, xlo: X0, hi: D.hi, f: D.curveT, step: 2, labelEvery: 2, boldEvery: 10, fmt: v => Math.round(v), color: '#3fa7a0', mark, dots: withDots ? D.dots.map(p => ({ x: p.da, y: p.tas })) : null };
+    return { lo: D.loT, xlo: X0, hi: D.hi, f: D.curveT, step: 2, labelEvery: 2, boldEvery: 10, fmt: v => Math.round(v), color: '#3fa7a0', mark, dots: withDots ? D.dots.filter(p => p.tas != null).map(p => ({ x: p.da, y: p.tas })) : null };
   }
   function drawDA(){
     if (!DAX) return;
@@ -1393,41 +1489,44 @@
     const xu = W < 600 ? '1,000 ft' : 'ft';
     const leg = (c, n) => '<span style="color:' + c + '">━ historical</span>' + (dots && DAX.dots.length ? ' <span style="color:#f5a623">● this period (' + n + ')</span>' : '');
     $('chDaFf').innerHTML = '<div class="ctitle"><span>Fuel flow, gph, vs. density altitude, ' + xu + ' &nbsp;' + leg('#4d94f0', DAX.dots.length) + '</span></div>' + daSvg(daOpts('ff', dots), W, H, THEMES.dark);
-    $('chDaTas').innerHTML = '<div class="ctitle"><span>True airspeed, kt, vs. density altitude, ' + xu + ' &nbsp;' + leg('#3fa7a0', DAX.dots.length) + '</span></div>' + daSvg(daOpts('tas', dots), W, H, THEMES.dark);
+    const nT = DAX.dots.filter(p => p.tas != null).length;
+    $('chDaTas').innerHTML = DAX.curveT ? '<div class="ctitle"><span>True airspeed, kt, vs. density altitude, ' + xu + ' &nbsp;' + leg('#3fa7a0', nT) + '</span></div>' + daSvg(daOpts('tas', dots), W, H, THEMES.dark)
+      : '<p class="note"><span class="src">No true airspeed chart: these logs (Avidyne Entegra engine data) record no airspeed.</span></p>';
     const v = Number($('daIn').value.replace(/,/g, ''));
     const out = $('daOut');
-    if (!$('daIn').value.trim()) out.innerHTML = 'historically <b class="fuel">—</b> gph · <b>—</b> KTAS';
+    if (!$('daIn').value.trim()) out.innerHTML = 'historically <b class="fuel">—</b> gph' + (DAX.curveT ? ' · <b>—</b> KTAS' : '');
     else if (!isFinite(v)) out.textContent = 'enter feet, e.g. 7500';
     else if (v < DAX.lo - 250 || v > DAX.hi + 250) out.textContent = 'outside your data (' + f0(DAX.lo) + ' to ' + f0(DAX.hi) + ' ft)';
-    else out.innerHTML = 'historically <b class="fuel">' + DAX.lineFF(v / 1000).toFixed(1) + '</b> gph · ' + (v >= DAX.loT - 250 ? '<b>' + Math.round(DAX.curveT(v / 1000)) + '</b> KTAS' : 'no TAS curve below ' + f0(DAX.loT) + ' ft');
+    else out.innerHTML = 'historically <b class="fuel">' + DAX.lineFF(v / 1000).toFixed(1) + '</b> gph' + (!DAX.curveT ? '' : ' · ' + (v >= DAX.loT - 250 ? '<b>' + Math.round(DAX.curveT(v / 1000)) + '</b> KTAS' : 'no TAS curve below ' + f0(DAX.loT) + ' ft'));
   }
   function buildCockpitPng(light){
     const th = light ? THEMES.light : THEMES.dark;
     // v0.8.14: a lookup table above the charts, density altitude every 500 ft (same range and curves as the panel-DA readout)
     const das = []; for (let d = Math.ceil((DAX.lo - 250) / 500) * 500; d <= Math.floor((DAX.hi + 250) / 500) * 500; d += 500) das.push(d);
     const nG = das.length > 14 ? 3 : das.length > 6 ? 2 : 1, per = Math.ceil(das.length / nG), RH = 40, t0 = 110;
-    const W = 1100, CH = 640, gap = 70, top = t0 + (das.length ? 62 + per * RH + 54 : 0), H = top + CH * 2 + gap + 60;
+    const hasT = !!DAX.curveT;   // Avidyne logs: fuel flow only
+    const W = 1100, CH = 640, gap = 70, top = t0 + (das.length ? 62 + per * RH + 54 : 0), H = top + CH * (hasT ? 2 : 1) + (hasT ? gap : 0) + 60;
     const strip = s => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
     const withDots = $('showDots').checked && DAX.dots.length > 0;   // v0.8.12: the picture shows the dots when the charts do
-    const o1 = daOpts('ff', withDots), o2 = daOpts('tas', withDots); o1.mark = o2.mark = null;
+    const o1 = daOpts('ff', withDots), o2 = hasT ? daOpts('tas', withDots) : null; o1.mark = null; if (o2) o2.mark = null;
     const tail = S.tail || 'Your aircraft';
     const sub = 'Actual data: full throttle, lean of peak, steady cruise · ' + (DAX.nRef + DAX.nLog) + ' points' + (DAX.from ? ', ' + fmtDate(DAX.from) + ' to ' + fmtDate(DAX.to) : '') + (DAX.cur ? ' · configuration since ' + fmtDate(DAX.cur.from) : '');
     const T = (x, y, txt, size, col, w) => '<text x="' + x + '" y="' + y + '" style="font-family:\'IBM Plex Sans\',Helvetica,Arial,sans-serif;font-size:' + size + 'px;font-weight:' + (w || 400) + ';fill:' + col + '">' + esc(txt) + '</text>';
     const TM = (x, y, txt, size, col, w, anchor) => '<text x="' + x + '" y="' + y + '"' + (anchor ? ' text-anchor="' + anchor + '"' : '') + ' style="font-family:\'IBM Plex Mono\',Menlo,Consolas,monospace;font-size:' + size + 'px;font-weight:' + (w || 400) + ';fill:' + col + '">' + esc(txt) + '</text>';
     let tbl = '';
     if (das.length){
-      const gW = (W - 60) / nG, y0 = t0 + 54, noT = das.some(d => d < DAX.loT - 250);
+      const gW = (W - 60) / nG, y0 = t0 + 54, noT = hasT && das.some(d => d < DAX.loT - 250);
       tbl += T(30, t0 + 4, 'Expected at the panel\u2019s density altitude (from the curves below)', 19, th.title, 600);
       for (let g = 0; g < nG; g++){
         const x0 = 30 + g * gW;
         if (g) tbl += '<line x1="' + (x0 - 8) + '" y1="' + (y0 - 26) + '" x2="' + (x0 - 8) + '" y2="' + (y0 + per * RH + 10) + '" stroke="' + th.major + '" stroke-width="1"/>';
-        tbl += TM(x0 + 150, y0, 'DA, ft', 16, th.text, 500, 'end') + TM(x0 + 245, y0, 'gph', 16, '#4d94f0', 500, 'end') + TM(x0 + gW - 30, y0, 'KTAS', 16, '#3fa7a0', 500, 'end');
+        tbl += TM(x0 + 150, y0, 'DA, ft', 16, th.text, 500, 'end') + TM(x0 + 245, y0, 'gph', 16, '#4d94f0', 500, 'end') + (hasT ? TM(x0 + gW - 30, y0, 'KTAS', 16, '#3fa7a0', 500, 'end') : '');
         das.slice(g * per, (g + 1) * per).forEach((d, i) => {
           const y = y0 + (i + 1) * RH;
           if (i % 2 === 0) tbl += '<rect x="' + (x0 + 4) + '" y="' + (y - RH + 10) + '" width="' + (gW - 24) + '" height="' + RH + '" fill="' + th.minor + '" opacity="0.6" rx="3"/>';
           tbl += TM(x0 + 150, y, d.toLocaleString('en-US'), 26, th.title, 600, 'end') +
             TM(x0 + 245, y, DAX.lineFF(d / 1000).toFixed(1), 26, '#4d94f0', 600, 'end') +
-            TM(x0 + gW - 30, y, d >= DAX.loT - 250 ? String(Math.round(DAX.curveT(d / 1000))) : '\u2014', 26, '#3fa7a0', 600, 'end');
+            (hasT ? TM(x0 + gW - 30, y, d >= DAX.loT - 250 ? String(Math.round(DAX.curveT(d / 1000))) : '\u2014', 26, '#3fa7a0', 600, 'end') : '');
         });
       }
       if (noT) tbl += T(30, y0 + per * RH + 36, '\u2014 no TAS curve below ' + f0(DAX.loT) + ' ft', 15, th.text);
@@ -1437,8 +1536,8 @@
       T(30, 46, tail + ' historical cruise performance', 30, th.title, 600) + T(30, 80, sub, 17, th.text) + tbl +
       T(30, top + 4, 'Fuel flow, gph, vs. density altitude, ft', 19, '#4d94f0', 600) + legDots.replace('y="0"', 'y="' + (top + 4) + '"') +
       '<g transform="translate(10,' + (top + 14) + ')">' + strip(daSvg(o1, W - 20, CH - 20, th, true)) + '</g>' +
-      T(30, top + CH + gap - 6, 'True airspeed, kt, vs. density altitude, ft', 19, '#3fa7a0', 600) + legDots.replace('y="0"', 'y="' + (top + CH + gap - 6) + '"') +
-      '<g transform="translate(10,' + (top + CH + gap + 4) + ')">' + strip(daSvg(o2, W - 20, CH - 20, th, true)) + '</g>' +
+      (hasT ? T(30, top + CH + gap - 6, 'True airspeed, kt, vs. density altitude, ft', 19, '#3fa7a0', 600) + legDots.replace('y="0"', 'y="' + (top + CH + gap - 6) + '"') +
+      '<g transform="translate(10,' + (top + CH + gap + 4) + ')">' + strip(daSvg(o2, W - 20, CH - 20, th, true)) + '</g>' : '') +
       T(30, H - 20, 'Calibrating your Plan to Actual Flight Data · made ' + fmtDate(new Date().toISOString().slice(0, 10)) + ' · a planning aid; the POH governs', 14, th.text) + '</svg>';
     return new Promise((res, rej) => {
       const img = new Image();
@@ -1454,7 +1553,7 @@
   // The picture is made ahead of time, so the save happens right inside the click (Safari stalls a download started later, leaving a .download file)
   let PNG = null, pngTimer = 0;
   const TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // iPadOS reports as a Mac
-  const pngKey = () => DAX ? [S.tail, $('lightPng').checked, $('showDots').checked, DAX.dots.length, DAX.dots.length ? DAX.dots[0].da + '/' + DAX.dots[DAX.dots.length - 1].da : '', DAX.lo, DAX.hi, DAX.loT, DAX.nRef, DAX.nLog, DAX.lineFF(5).toFixed(4), DAX.curveT(7).toFixed(4)].join('|') : '';
+  const pngKey = () => DAX ? [S.tail, $('lightPng').checked, $('showDots').checked, DAX.dots.length, DAX.dots.length ? DAX.dots[0].da + '/' + DAX.dots[DAX.dots.length - 1].da : '', DAX.lo, DAX.hi, DAX.loT, DAX.nRef, DAX.nLog, DAX.lineFF(5).toFixed(4), DAX.curveT ? DAX.curveT(7).toFixed(4) : 'noT'].join('|') : '';
   function preparePng(){
     clearTimeout(pngTimer);
     pngTimer = setTimeout(() => {
@@ -1554,11 +1653,11 @@
     }
   }
   const readFail = e => (e && (e.name === 'NotReadableError' || e.name === 'NotFoundError' || /I\/O read/i.test(e.message || ''))) ? 'The browser couldn’t read that file. Choose it again; if it’s in iCloud or still downloading, wait until it’s fully on this device.' : null;
-  const isLog = f => /\.csv$/i.test(f.name);
+  const isLog = f => /\.csv$/i.test(f.name) || /^Engine_.*\.log$/i.test(f.name) || /\.log$/i.test(f.name);
   async function loadFiles(list){
     const files = Array.from(list || []).filter(isLog);
     const st = $('loaded');
-    if (!files.length){ st.className = 'loaded warn'; st.textContent = 'No .csv log files in that selection.'; return; }
+    if (!files.length){ st.className = 'loaded warn'; st.textContent = 'No log files in that selection (G1000 .csv, or Avidyne Engine_….log).'; return; }
     readSettings();
     if (EXAMPLE) await leaveSample();
     const have = new Set(FL.filter(f => f.v >= 4).map(f => f.file));
@@ -1571,7 +1670,7 @@
       try {
         const log = parseLog(await readText(f), f.name);
         const a = analyze(log);
-        if (a.toIdx < 0 || a.airSec < 300){ skipped.push(f.name); continue; }
+        if (a.toIdx < 0 || a.airSec < 300 || log.inAir){ skipped.push(f.name); continue; }
         const rec = summarize(a, f.name);
         added.push(rec);
       } catch (e){ if (/fewer than 60 rows/.test(e && e.message)) skipped.push(f.name); else failed.push({ f, why: (e && (e.name === 'NotReadableError' || e.name === 'NotFoundError')) ? 'the browser couldn’t read the file' : (e && e.message) || 'unreadable' }); }
