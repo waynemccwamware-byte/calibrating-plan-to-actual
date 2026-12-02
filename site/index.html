@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Calibrating your Plan to Actual Flight Data v0.9.6 (01-Dec-2026): belt and braces on duplicates: a log whose flight (same logger, same takeoff minute) is already stored under another file name is left out; a plan with the same tail, from and to within 30 min of one already loaded replaces it. v0.9.5 (01-Dec-2026): plan files add to the stored plans instead of replacing them; the same plan (tail, from, to, departure minute) is updated, not doubled; status says how many were new. v0.9.4 (01-Dec-2026): GAMI spread over time gets month ticks and labels (every 1, 2, 3, 6 or 12 months by width), the year under January and under the first label; axis runs whole months. v0.9.3 (01-Dec-2026): tap or click any chart point for its details (GGP point tips v1, App Conventions): DA chart dots (date, departure, takeoff Z, time/fuel/distance, cruise DA/fuel flow/TAS, altitude/rpm/MAP/OAT, leaning, file, offset from the curve), GAMI spread dots (spread, first and last cylinder, peak fuel flows), histogram bars (range, legs); hover shows them with a mouse. First/last cylinder to peak was reversed (first is the highest fuel flow); fixed. v0.9.2 (01-Dec-2026): tail number filled in from the logs when the field is empty (a tail/ident key in the G1000 header if present, else an N-number in the zip, folder or file names; Avidyne logs carry none inside); if set to something else, a note says so. Tail placeholder now "e.g. N12345". v0.9.1 (01-Dec-2026): log files also load from a .zip (opened in the browser with its own DecompressionStream, zips inside zips too) and from a folder dropped on the box (walked with its subfolders). v0.9 (01-Dec-2026): reads Avidyne Entegra engine data logs (Engine_YYMMDD_HHMMSS_out.log, Cirrus with Avidyne glass) alongside G1000 .csv logs. Their 6-s rows are filled to 1 s; ground speed from GPS positions, vertical speed from pressure altitude; times taken as UTC; no airspeed, so TAS chart, TAS column and wind split are left out for them (fuel flow vs. DA, plan vs. actual and GAMI spread work). A file holding a second logger session uses the one with the most engine time; a session that starts in the air is left out. v0.8.9 (01-Dec-2026): see end of v0.8.8 entry. v0.8.8 (30-Nov-2026): simplified. Settings down to tail, pattern/approach time and configuration changes (horsepower, hp per gph, ForeFlight biases and the lean-of-peak box dropped: nothing used them). Step 4 opens with an On plan / Off plan verdict that names the fix (fuel flow bias, speed bias, or time outside cruise), then the tiles and one 'where the time goes' line; fuel histogram in gallons. Step 5 opens with its verdict; each flight is compared with curves fitted without it; tiles: Your baseline, fuel flow and TAS this period vs. baseline. Sample uses its flight logs only. Larger, sentence-case subheadings. Configuration changes box dropped (the baseline is every stored flight); step 2 titled Time Period. v0.8.9 (01-Dec-2026): FAA lookup runs by itself when the tail number changes (button dropped), remembered per tail; shows turbocharged or normally aspirated, inferred from the engine model name. Step 5 fuel flow and TAS tiles dropped (the charts tell it; the verdict carries the medians). Leaning method (GAMI sweep / Big pull) shown on each matched leg; new GAMI spread part in step 5 (latest, all sweeps, spread over time, per-cylinder table) from slow leans through peak; sample keeps its leaning data and adds the 26 earlier flights with a GAMI sweep (2021–2025), its period starting at its first recent flight; paste-the-plan-file box dropped (Safari reads files again since the offline copy was retired); sample plan line names its ForeFlight biases (speed +5%, fuel flow −3%); status lines wrap at words; tiles within limits show teal. v0.8.7 (30-Nov-2026): fuel flow tile and the What to change box dropped; the tiles say it. v0.8.6 (30-Nov-2026): fuel flow in gph, not per minute; setting renamed Suggested time for pattern/approach (default 5 min) and treated as fixed: actual flight time is compared with ETE + that time, planned fuel adds it at ForeFlight's fuel flow; A/B time-to-add options removed (speed bias, then what's left over). v0.8.5 (30-Nov-2026): planning box made consistent: speed bias and time to add shown as two options (keep bias + add, or new bias + add more); fuel flow "keep" says it is within 2%; taxi fuel and total fuel vs. ForeFlight rows; where the extra time goes. v0.8.4 (30-Nov-2026): Choose boxes back to a thin dashed border, in amber; reference baseline file dropped from step 5 (curves come from your stored flights). v0.8.3 (30-Nov-2026): Choose a folder dropped (Cmd+A in the picker); one "Forget my stored data" for flights, plans and reference, with a confirm. v0.8.2 (30-Nov-2026): the log and plan Choose boxes get a dashed amber border. v0.8.1 (30-Nov-2026): settings open by default; sample has a blank configuration (its reference trimmed to 22-Jan-2021 on); Reload resets settings, period (All), panel DA and chart options; step 3 leads with loading the plan file, then A (Claude) / B (CSV) to make one; section 5 says historical (actual data) instead of expected; banner names the optional plan and baseline steps. v0.8 (30-Nov-2026): sample datasets from N211WP (96 flights of the last 12 months, 88 ForeFlight plans with distance and cruise TAS, 569 reference points) shown on first open with a banner; Reload sample datasets button; loading your own logs, plans or reference leaves the sample; made-up example removed. v0.7.7 (30-Nov-2026): offline copy (service worker) retired: with it installed Safari could not read chosen files; sw.js now removes itself and its cache. v0.7.6 (30-Nov-2026): file boxes are no longer cleared right after a choice (Safari lost access to the file: "I/O read operation failed"); a dropped file is read while the drop is still under way. v0.7.5 (30-Nov-2026): paste a plan file's contents (Safari read failures); ?nosw removes the offline copy for testing. v0.7.4 (30-Nov-2026): file reads retried (Safari "I/O read operation failed"), with a plain message; plans with tasApprox left out of the speed comparison. v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
+<!-- Calibrating your Plan to Actual Flight Data v0.9.7 (02-Dec-2026): Garmin GTN 650/750 logs ("Garmin Touch Navigator"): pressure altitude from AltPress, fuel flow from the fuel remaining (FQtyC) when it varies; a countdown at one fixed rate (the GTN fuel planner, e.g. 10.0 gph on N513RM) is not fuel data and is ignored. Flights without fuel flow get their time compared and show fuel as blank with the reason; no OAT means no DA charts and no wind split, said plainly. v0.9.6 (01-Dec-2026): belt and braces on duplicates: a log whose flight (same logger, same takeoff minute) is already stored under another file name is left out; a plan with the same tail, from and to within 30 min of one already loaded replaces it. v0.9.5 (01-Dec-2026): plan files add to the stored plans instead of replacing them; the same plan (tail, from, to, departure minute) is updated, not doubled; status says how many were new. v0.9.4 (01-Dec-2026): GAMI spread over time gets month ticks and labels (every 1, 2, 3, 6 or 12 months by width), the year under January and under the first label; axis runs whole months. v0.9.3 (01-Dec-2026): tap or click any chart point for its details (GGP point tips v1, App Conventions): DA chart dots (date, departure, takeoff Z, time/fuel/distance, cruise DA/fuel flow/TAS, altitude/rpm/MAP/OAT, leaning, file, offset from the curve), GAMI spread dots (spread, first and last cylinder, peak fuel flows), histogram bars (range, legs); hover shows them with a mouse. First/last cylinder to peak was reversed (first is the highest fuel flow); fixed. v0.9.2 (01-Dec-2026): tail number filled in from the logs when the field is empty (a tail/ident key in the G1000 header if present, else an N-number in the zip, folder or file names; Avidyne logs carry none inside); if set to something else, a note says so. Tail placeholder now "e.g. N12345". v0.9.1 (01-Dec-2026): log files also load from a .zip (opened in the browser with its own DecompressionStream, zips inside zips too) and from a folder dropped on the box (walked with its subfolders). v0.9 (01-Dec-2026): reads Avidyne Entegra engine data logs (Engine_YYMMDD_HHMMSS_out.log, Cirrus with Avidyne glass) alongside G1000 .csv logs. Their 6-s rows are filled to 1 s; ground speed from GPS positions, vertical speed from pressure altitude; times taken as UTC; no airspeed, so TAS chart, TAS column and wind split are left out for them (fuel flow vs. DA, plan vs. actual and GAMI spread work). A file holding a second logger session uses the one with the most engine time; a session that starts in the air is left out. v0.8.9 (01-Dec-2026): see end of v0.8.8 entry. v0.8.8 (30-Nov-2026): simplified. Settings down to tail, pattern/approach time and configuration changes (horsepower, hp per gph, ForeFlight biases and the lean-of-peak box dropped: nothing used them). Step 4 opens with an On plan / Off plan verdict that names the fix (fuel flow bias, speed bias, or time outside cruise), then the tiles and one 'where the time goes' line; fuel histogram in gallons. Step 5 opens with its verdict; each flight is compared with curves fitted without it; tiles: Your baseline, fuel flow and TAS this period vs. baseline. Sample uses its flight logs only. Larger, sentence-case subheadings. Configuration changes box dropped (the baseline is every stored flight); step 2 titled Time Period. v0.8.9 (01-Dec-2026): FAA lookup runs by itself when the tail number changes (button dropped), remembered per tail; shows turbocharged or normally aspirated, inferred from the engine model name. Step 5 fuel flow and TAS tiles dropped (the charts tell it; the verdict carries the medians). Leaning method (GAMI sweep / Big pull) shown on each matched leg; new GAMI spread part in step 5 (latest, all sweeps, spread over time, per-cylinder table) from slow leans through peak; sample keeps its leaning data and adds the 26 earlier flights with a GAMI sweep (2021–2025), its period starting at its first recent flight; paste-the-plan-file box dropped (Safari reads files again since the offline copy was retired); sample plan line names its ForeFlight biases (speed +5%, fuel flow −3%); status lines wrap at words; tiles within limits show teal. v0.8.7 (30-Nov-2026): fuel flow tile and the What to change box dropped; the tiles say it. v0.8.6 (30-Nov-2026): fuel flow in gph, not per minute; setting renamed Suggested time for pattern/approach (default 5 min) and treated as fixed: actual flight time is compared with ETE + that time, planned fuel adds it at ForeFlight's fuel flow; A/B time-to-add options removed (speed bias, then what's left over). v0.8.5 (30-Nov-2026): planning box made consistent: speed bias and time to add shown as two options (keep bias + add, or new bias + add more); fuel flow "keep" says it is within 2%; taxi fuel and total fuel vs. ForeFlight rows; where the extra time goes. v0.8.4 (30-Nov-2026): Choose boxes back to a thin dashed border, in amber; reference baseline file dropped from step 5 (curves come from your stored flights). v0.8.3 (30-Nov-2026): Choose a folder dropped (Cmd+A in the picker); one "Forget my stored data" for flights, plans and reference, with a confirm. v0.8.2 (30-Nov-2026): the log and plan Choose boxes get a dashed amber border. v0.8.1 (30-Nov-2026): settings open by default; sample has a blank configuration (its reference trimmed to 22-Jan-2021 on); Reload resets settings, period (All), panel DA and chart options; step 3 leads with loading the plan file, then A (Claude) / B (CSV) to make one; section 5 says historical (actual data) instead of expected; banner names the optional plan and baseline steps. v0.8 (30-Nov-2026): sample datasets from N211WP (96 flights of the last 12 months, 88 ForeFlight plans with distance and cruise TAS, 569 reference points) shown on first open with a banner; Reload sample datasets button; loading your own logs, plans or reference leaves the sample; made-up example removed. v0.7.7 (30-Nov-2026): offline copy (service worker) retired: with it installed Safari could not read chosen files; sw.js now removes itself and its cache. v0.7.6 (30-Nov-2026): file boxes are no longer cleared right after a choice (Safari lost access to the file: "I/O read operation failed"); a dropped file is read while the drop is still under way. v0.7.5 (30-Nov-2026): paste a plan file's contents (Safari read failures); ?nosw removes the offline copy for testing. v0.7.4 (30-Nov-2026): file reads retried (Safari "I/O read operation failed"), with a plain message; plans with tasApprox left out of the speed comparison. v0.7.3 (30-Nov-2026): Save charts uses the share sheet where the browser offers it (Safari on Mac/iPhone/iPad: ForeFlight, Save Image, Files), download elsewhere; charts start at 2,000 ft DA. v0.7.2 (30-Nov-2026): downloads use data: URLs (Safari stalled blob: downloads as a 0-KB Unknown.png). v0.7.1 (30-Nov-2026): cockpit picture made ahead of time so Save starts inside the click (Safari left a 0-KB .download file); picture shown to save by hand as a fallback. v0.7 (30-Nov-2026): FAA registry lookup by tail (aircraft and engine; horsepower from the FAA engine file, rebuilt monthly); offline copy (service worker); dd-mmm-yyyy period and configuration dates with blanks meaning first flight / today; settings shown at startup and LOP on by default; load messages with reasons and retry; optional route lookups in the Claude request, ForeFlight_Plans file name, plans with a TAS more than 12% off set aside; TAS curve fitted from 4,000 ft DA; bold 10-kt lines; compact axis labels on phones. v0.6 (30-Nov-2026): Period moved to step 2 and drives a copyable Claude/ForeFlight request for the plan file (cruise TAS from the route path, not the average); dates typed and shown as dd-mmm-yyyy; period, dates, panel DA and chart options remembered on the device. v0.5 (30-Nov-2026): renamed from G1000 Flight Debrief and narrowed to what FlySto and Savvy don't cover. Step 4 calibrates ForeFlight to your flying (time and fuel vs. plan, suggested fuel bias, allowance beyond ETE, optional wind/speed/distance split, headwind share of cruise time); step 5 checks the airplane against its expected fuel flow and TAS vs. density altitude, with cockpit-ready gridded charts (500 ft, 0.5 gph, 2 kt), a panel-DA readout and a saved chart image for ForeFlight Documents. Engine trends, per-flight detail and flight list dropped. Plans also load from a CSV. Bulk text muted. v0.3 (30-Nov-2026): fuel flow and TAS vs. density altitude with a reference baseline and configuration periods; steady cruise stretches; histograms of time and fuel vs. plan; arrival time against your allowance; ForeFlight bias setting; tank gauges dropped (fuel flow is the totalizer). v0.2 (30-Nov-2026): many logs at once, kept on the device as per-flight summaries; ForeFlight plan file matching; engine and wind trends; big pull vs. slow lean sweep. v0.1 (30-Nov-2026): first pass, one log at a time. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -434,7 +434,7 @@
 
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.9.6</span>
+    <span class="ver mono">v0.9.7</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, Avidyne Entegra engine logs, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
@@ -607,7 +607,8 @@
     altB: ['altb'], baro: ['baroa'], altMSL: ['altmsl', 'altgps'], ias: ['ias'], gs: ['gndspd'], vs: ['vspd'], oat: ['oat'],
     ff: ['e1fflow'], oilT: ['e1oilt'], oilP: ['e1oilp'], map: ['e1map'], rpm: ['e1rpm'],
     fqL: ['fqtyl'], fqR: ['fqtyr'], volt: ['volt1'], amp: ['amp1'],
-    tas: ['tas'], trk: ['trk'], hdg: ['hdg'], wndSpd: ['wndspd'], wndDr: ['wnddr'], magVar: ['magvar'], afcs: ['afcson']
+    tas: ['tas'], trk: ['trk'], hdg: ['hdg'], wndSpd: ['wndspd'], wndDr: ['wnddr'], magVar: ['magvar'], afcs: ['afcson'],
+    fqC: ['fqtyc'], altP: ['altpress']   // GTN 650/750 logs: fuel remaining from the fuel computer, and pressure altitude
   };
   function splitLine(line){ return line.split(','); }
   // Avidyne Entegra engine data logs (Cirrus SR20/SR22, about 2003–2008, and Entegra retrofits): files like Engine_251206_203839_out.log.
@@ -741,7 +742,7 @@
       const r = {
         t: sec - t0, clock: ts,
         lat: g('lat'), lon: g('lon'), altB: g('altB'), baro: g('baro'), altMSL: g('altMSL'), ias: g('ias'), gs: g('gs'), vs: g('vs'), oat: g('oat'),
-        ff: g('ff'), oilT: g('oilT'), oilP: g('oilP'), map: g('map'), rpm: g('rpm'), fqL: g('fqL'), fqR: g('fqR'),
+        ff: g('ff'), oilT: g('oilT'), oilP: g('oilP'), map: g('map'), rpm: g('rpm'), fqL: g('fqL'), fqR: g('fqR'), fqC: g('fqC'), altP: g('altP'),
         tas: g('tas'), trk: g('trk'), hdg: g('hdg'), wndSpd: g('wndSpd'), wndDr: g('wndDr'), magVar: g('magVar'),
         cht: cht.map(j => { const v = Number((f[j] || '').trim()); return (f[j] || '').trim() !== '' && isFinite(v) && v > -40 && v < 700 ? v : null; }),
         egt: egt.map(j => { const v = Number((f[j] || '').trim()); return (f[j] || '').trim() !== '' && isFinite(v) && v > -40 && v < 1900 ? v : null; })
@@ -750,8 +751,37 @@
       rows.push(r);
     }
     if (rows.length < 60) throw new Error('The log has fewer than 60 rows of data, too short to debrief.');
+    // GTN 650/750 logs (airframe "Garmin Touch Navigator"): no engine columns, no OAT, no TAS, no baro setting.
+    // Fuel flow comes from the fuel computer's fuel remaining (FQtyC), which counts down from the fuel-flow sensor:
+    // the drop across 2 minutes centred on each second, left blank where the window holds a reset (a jump up) or a gap.
+    // The baro setting comes from indicated vs. pressure altitude (AltB vs. AltPress), so pressure altitude works as for the G1000.
+    const gtn = /touch navigator/i.test(meta.airframe_name || '');
+    if (idx.ff == null && idx.fqC != null){
+      const n = rows.length, up = new Array(n + 1).fill(0);
+      for (let i = 1; i < n; i++) up[i + 1] = up[i] + ((rows[i].fqC != null && rows[i - 1].fqC != null && rows[i].fqC - rows[i - 1].fqC > 0.05) || rows[i].fqC == null ? 1 : 0);
+      let j = 0, k = 0;
+      for (let i = 0; i < n; i++){
+        while (j < i && rows[i].t - rows[j].t > 60) j++;
+        while (k + 1 < n && rows[k + 1].t - rows[i].t <= 60) k++;
+        const span = rows[k].t - rows[j].t;
+        if (span < 90 || rows[j].fqC == null || rows[k].fqC == null || up[k + 1] - up[j + 1] > 0){ rows[i].ff = null; continue; }
+        const ff = (rows[j].fqC - rows[k].fqC) / (span / 3600);
+        rows[i].ff = ff >= 0 && ff < 40 ? ff : null;
+      }
+      idx.ff = idx.fqC; meta.ffFrom = 'fuel remaining';
+      // a countdown at one fixed rate through taxi, climb, cruise and descent is the GTN's fuel planner (a set gph), not a sensor:
+      // 5-minute blocks without a reset all within 0.3 gph of each other → no fuel data (seen on N513RM: 10.0 gph throughout)
+      const blocks = [];
+      for (let a = 0; a + 300 < n; a += 300){
+        const b = a + 300; if (up[b + 1] - up[a + 1] > 0 || rows[a].fqC == null || rows[b].fqC == null) continue;
+        blocks.push((rows[a].fqC - rows[b].fqC) / ((rows[b].t - rows[a].t) / 3600));
+      }
+      if (blocks.length >= 3 && Math.max(...blocks) - Math.min(...blocks) <= 0.3){ rows.forEach(r => { r.ff = null; }); meta.ffFixed = median(blocks); delete meta.ffFrom; }
+    }
+    if (idx.baro == null && idx.altP != null) rows.forEach(r => { if (r.altB != null && r.altP != null) r.baro = 29.92 + (r.altB - r.altP) / 1000; });
     const fm = /log_(\d{2})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})_([A-Z0-9]{2,5})/i.exec(fileName || '');
     return { rows, meta, nCht: cht.length, nEgt: egt.length, have: idx,
+             source: gtn ? 'gtn' : 'g1000', noTas: !rows.some(r => r.tas != null), noOat: !rows.some(r => r.oat != null),
              dep: fm ? fm[7].toUpperCase() : null,
              date: rows[0].date || (fm ? ('20' + fm[1] + '-' + fm[2] + '-' + fm[3]) : ''), utcOfs: rows[0].utcOfs || '' };
   }
@@ -1042,16 +1072,18 @@
   function summarize(A, file){
     const L = A.log, R = L.rows, cr = A.cr;
     const airGal = ['climb', 'cruise', 'descent'].reduce((s, k) => s + A.per[k].gal, 0);
+    const hasFF = R.some(r => r.ff != null);   // v0.9.7: no fuel flow in the log (GTN without a fuel-flow sensor) → fuel blank, not 0
+    const fuelOr = v => hasFF ? v : null;
     const round = (v, d) => v == null || !isFinite(v) ? null : +v.toFixed(d == null ? 1 : d);
     // headwind vs tailwind, second by second through every cruise segment (true airspeed minus ground speed)
     let hwS = 0, twS = 0;
     for (const s of A.segs) if (s.p === 'cruise') for (let i = s.a + 1; i <= s.b; i++){ const r = R[i]; if (r.tas == null || r.gs == null) continue; const d = r.tas - r.gs; if (d > 0) hwS += A.dt[i]; else if (d < 0) twS += A.dt[i]; }
     return {
-      file, v: 4, windMin: L.noTas ? null : [round(hwS / 60), round(twS / 60)], date: L.date, dep: L.dep, airframe: L.meta.airframe_name || '', sysId: L.meta.system_id || '',
-      src: L.source || 'g1000', noTas: !!L.noTas,
+      noEgt: !L.nEgt, file, v: 4, windMin: L.noTas ? null : [round(hwS / 60), round(twS / 60)], date: L.date, dep: L.dep, airframe: L.meta.airframe_name || '', sysId: L.meta.system_id || '',
+      src: L.source || 'g1000', noTas: !!L.noTas, noOat: !!L.noOat, ffFrom: L.meta.ffFrom || '', ffFixed: L.meta.ffFixed != null ? round(L.meta.ffFixed, 1) : null,
       takeoffUtc: utcOf(L, A.toIdx), landingUtc: utcOf(L, A.ldgIdx), startUtc: utcOf(L, A.firstOn),
-      engMin: round(A.engSec / 60), airMin: round(A.airSec / 60), gal: round(A.gal, 2), airGal: round(airGal, 2),
-      groundGal: round(A.gal - airGal, 2), fqStart: round(A.fqStart), fqEnd: round(A.fqEnd), dist: round(A.dist, 0), maxAlt: round(A.maxAlt, 0),
+      engMin: round(A.engSec / 60), airMin: round(A.airSec / 60), gal: fuelOr(round(A.gal, 2)), airGal: fuelOr(round(airGal, 2)),
+      groundGal: fuelOr(round(A.gal - airGal, 2)), noFF: !hasFF, fqStart: round(A.fqStart), fqEnd: round(A.fqEnd), dist: round(A.dist, 0), maxAlt: round(A.maxAlt, 0),
       nCyl: Math.max(L.nCht, L.nEgt),
       cruise: cr ? { min: round(A.cruise.len / 60), steady: !!A.cruise.steady, ff: round(cr.ff, 2), alt: round(cr.alt, 0), rpm: round(cr.rpm, 0), map: round(cr.map), ias: round(cr.ias, 0), gs: round(cr.gs, 0),
         tas: round(mean(cr.rows.map(r => r.tas)), 0), pa: round(cr.pa, 0), da: round(cr.da, 0), hw: round(mean(cr.rows.map(r => (r.tas != null && r.gs != null) ? r.tas - r.gs : null))), oat: round(cr.oat, 0),
@@ -1060,8 +1092,8 @@
       sweep: A.sweep ? { spread: round(A.sweep.spread, 2), pkFF: A.sweep.cyls.map(c => c && round(c.ff, 2)), pkE: A.sweep.cyls.map(c => c && round(c.peak, 0)) } : null,
       lopBasis: A.lopBasis, lop: A.lop && A.lop.map(x => x && { s: x.side, d: round(x.deg, 0) }), allLop: !!A.allLop,
       chtClimb: A.chtClimb.map(v => round(v, 0)), chtMax: A.chtMax.map(m => round(m.v, 0)), oilTMax: round(A.oilTMax, 0), oilPMinAir: round(A.oilPMinAir, 0),
-      per: Object.fromEntries(Object.entries(A.per).map(([k, v]) => [k, [round(v.sec / 60), round(v.gal, 2)]])),
-      legs: A.legs.map(g => ({ takeoffUtc: utcOf(L, g.a), landingUtc: utcOf(L, g.b), airMin: round(g.sec / 60), gal: round(g.gal, 2), dist: round(g.dist, 0), hw: round(g.hw), arrMin: round(g.arrSec / 60), arrOverMin: round(g.arrOverSec / 60) }))
+      per: Object.fromEntries(Object.entries(A.per).map(([k, v]) => [k, [round(v.sec / 60), fuelOr(round(v.gal, 2))]])),
+      legs: A.legs.map(g => ({ takeoffUtc: utcOf(L, g.a), landingUtc: utcOf(L, g.b), airMin: round(g.sec / 60), gal: fuelOr(round(g.gal, 2)), dist: round(g.dist, 0), hw: round(g.hw), arrMin: round(g.arrSec / 60), arrOverMin: round(g.arrOverSec / 60) }))
     };
   }
 
@@ -1166,16 +1198,21 @@
     $('sumTiles').classList.toggle('hidden', !all.length);
     if (!all.length) return;
     const fl = inPeriod();
-    const hrs = fl.reduce((s, f) => s + f.airMin, 0) / 60, gal = fl.reduce((s, f) => s + f.gal, 0), nm = fl.reduce((s, f) => s + (f.dist || 0), 0);
+    const withFuel = fl.filter(f => f.gal != null);
+    const hrs = fl.reduce((s, f) => s + f.airMin, 0) / 60, gal = withFuel.reduce((s, f) => s + f.gal, 0), nm = fl.reduce((s, f) => s + (f.dist || 0), 0);
     const span = fl.length ? dmy(ms(fl[fl.length - 1])) + (fl.length > 1 ? ' to ' + dmy(ms(fl[0])) : '') : '—';
     $('sumTiles').innerHTML =
       tile('Flights', fl.length, '', span) +
       tile('Flight time', hrs.toFixed(1), 'h', 'takeoff to landing') +
-      tile('Fuel burned', f0(gal), 'gal', 'fuel flow, start to shutdown', 'fuel') +
+      (withFuel.length ? tile('Fuel burned', f0(gal), 'gal', 'fuel flow, start to shutdown' + (withFuel.length < fl.length ? '; ' + withFuel.length + ' of ' + fl.length + ' flights have fuel data' : ''), 'fuel')
+        : tile('Fuel burned', '—', '', 'not in these logs: ' + noFuelWhy(fl))) +
       tile('Distance', f0(nm), 'NM', 'along the track');
     renderPlans(fl); renderWind(fl); renderDA(fl); renderGami(fl);
   }
 
+  // why a period has no fuel or density altitude (v0.9.7): said plainly instead of zeros
+  const noFuelWhy = fl => { const fx = fl.find(f => f.ffFixed != null);
+    return fx ? 'the logs’ fuel remaining counts down at a fixed ' + fx.ffFixed.toFixed(1) + ' gph (the GTN’s fuel planner, not a fuel-flow sensor)' : 'these logs have no fuel flow'; };
   let lastMatch = null;
   const r05 = v => Math.round(v * 2) / 2;
   const sgnP = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
@@ -1186,12 +1223,14 @@
     lastMatch = m;
     const rows = [];
     for (const L of m.legs){
-      const p = m.byKey.get(L.key); if (!p || !p.eteSec || !p.fuelDest) continue;
+      const p = m.byKey.get(L.key); if (!p || !p.eteSec) continue;
+      const fuelOk = p.fuelDest > 0 && L.g.gal != null;   // v0.9.7: a log with no fuel data still gets its time compared
+      if (!fuelOk && L.g.gal != null) continue;           // (unchanged for fuel logs: a plan without fuel isn't used)
       const eteM = p.eteSec / 60, planMin = eteM + (S.arr || 0);
-      const planGph = p.fuelDest / (eteM / 60), planGal = p.fuelDest + planGph * (S.arr || 0) / 60;
-      const gph = L.g.gal / (L.g.airMin / 60);
-      const tr = L.g.airMin / planMin, fr = L.g.gal / planGal;
-      rows.push({ L, p, tr, fr, fq: gph / planGph, planMin, planGal, over: L.g.airMin - planMin, odd: L.g.airMin / eteM < 0.6 || L.g.airMin / eteM > 1.6 });
+      const planGph = p.fuelDest ? p.fuelDest / (eteM / 60) : null, planGal = p.fuelDest ? p.fuelDest + planGph * (S.arr || 0) / 60 : null;
+      const gph = fuelOk ? L.g.gal / (L.g.airMin / 60) : null;
+      const tr = L.g.airMin / planMin, fr = fuelOk ? L.g.gal / planGal : null;
+      rows.push({ L, p, tr, fr, fq: fuelOk ? gph / planGph : null, planMin, planGal, over: L.g.airMin - planMin, odd: L.g.airMin / eteM < 0.6 || L.g.airMin / eteM > 1.6 });
     }
     const good = rows.filter(r => !r.odd);
     const legsN = m.legs.length;
@@ -1201,12 +1240,14 @@
     }
     const tR = medianOf(good.map(r => r.tr)), fR = medianOf(good.map(r => r.fr)), bR = medianOf(good.map(r => r.fq));
     const dMin = medianOf(good.map(r => r.over)), p80 = pctile(good.map(r => r.over), 0.8);
-    const dGal = medianOf(good.map(r => r.L.g.gal - r.planGal)), g80 = pctile(good.map(r => r.L.g.gal - r.planGal), 0.8);
+    const goodF = good.filter(r => r.fr != null), hasF = goodF.length > 0;
+    const dGal = hasF ? medianOf(goodF.map(r => r.L.g.gal - r.planGal)) : null;
     const taxi = medianOf(good.map(r => r.L.f.groundGal)), taxiPlan = medianOf(good.map(r => r.p.fuelTaxi));
     let h = '<div class="tiles">' +
       tile('Legs matched', good.length, '', 'of ' + legsN + ' in the period' + (rows.length > good.length ? '; ' + (rows.length - good.length) + ' flown differently set aside' : '')) +
       tile('Flight time vs. ETE + ' + S.arr + ' min', pct(tR - 1), '', 'median, ' + sgnMin(dMin) + ' per leg', Math.abs(tR - 1) < 0.03 ? 'ok' : 'amb') +
-      tile('Fuel vs. plan', pct(fR - 1), '', 'airborne, median ' + (dGal >= 0 ? '+' : '−') + Math.abs(dGal).toFixed(1) + ' gal per leg; plan incl. the ' + S.arr + ' min', Math.abs(fR - 1) < 0.03 ? 'ok' : 'amb') +
+      (hasF ? tile('Fuel vs. plan', pct(fR - 1), '', 'airborne, median ' + (dGal >= 0 ? '+' : '−') + Math.abs(dGal).toFixed(1) + ' gal per leg; plan incl. the ' + S.arr + ' min', Math.abs(fR - 1) < 0.03 ? 'ok' : 'amb')
+        : tile('Fuel vs. plan', '—', '', 'not checked: ' + noFuelWhy(good.map(r => r.L.f)))) +
       (taxi != null ? tile('Ground fuel', f1(taxi), 'gal', 'median start, taxi, run-up and taxi-in' + (taxiPlan != null ? '; plan ' + f1(taxiPlan) : ''), 'fuel') : '') +
       '</div>';
 
@@ -1226,15 +1267,15 @@
 
 
     // verdict first, then the tiles; one note on where the time goes
-    const okT = Math.abs(tR - 1) < 0.03, okF = Math.abs(fR - 1) < 0.03, okB = Math.abs(bR - 1) < 0.03;
+    const okT = Math.abs(tR - 1) < 0.03, okF = !hasF || Math.abs(fR - 1) < 0.03, okB = !hasF || Math.abs(bR - 1) < 0.03;
     const tasOff = split && split.nT >= 5 && Math.abs(split.tasD) >= 2;
     let v;
-    if (okT && okF) v = '<p class="note good"><b>On plan.</b> Flight time and fuel came within 3% of ForeFlight’s ETE + ' + S.arr + ' min and its fuel. Your performance profile and ' + S.arr + '-min allowance fit how you fly.';
+    if (okT && okF) v = '<p class="note good"><b>On plan.</b> ' + (hasF ? 'Flight time and fuel came within 3% of ForeFlight’s ETE + ' + S.arr + ' min and its fuel.' : 'Flight time came within 3% of ForeFlight’s ETE + ' + S.arr + ' min (fuel not checked: ' + noFuelWhy(good.map(r => r.L.f)) + ').') + ' Your performance profile and ' + S.arr + '-min allowance fit how you fly.';
     else {
       const bits = [];
       if (!okT) bits.push('flight time ran ' + pct(tR - 1) + ' (' + sgnMin(dMin) + ' a leg) against ETE + ' + S.arr + ' min');
       if (!okF) bits.push('fuel ran ' + pct(fR - 1) + ' (' + (dGal >= 0 ? '+' : '−') + Math.abs(dGal).toFixed(1) + ' gal a leg)');
-      v = '<p class="note warn"><b>Off plan.</b> ' + bits.join('; ').replace(/^./, c => c.toUpperCase()) + '.';
+      v = '<p class="note warn"><b>Off plan.</b> ' + bits.join('; ').replace(/^./, c => c.toUpperCase()) + '.' + (hasF ? '' : ' Fuel isn’t checked: ' + noFuelWhy(good.map(r => r.L.f)) + '.');
       if (!okB) v += ' Your fuel flow runs ' + pct(bR - 1) + ' against ForeFlight’s, so adjust the fuel flow bias in its performance profile.';
       else if (!okF) v += ' Your fuel flow matches ForeFlight’s within 3%, so the extra fuel is the extra time.';
       // a speed bias only helps when cruise TAS is off in the same direction as the time
@@ -1255,13 +1296,13 @@
       rows.slice().sort((a, b) => Date.parse(b.L.g.takeoffUtc) - Date.parse(a.L.g.takeoffUtc)).map(r =>
         '<tr' + (r.odd ? ' title="Flown differently from the plan (time more than 60% off), left out of the medians"' : '') + '><td class="txt' + (r.odd ? ' dim' : '') + '">' + dmy(Date.parse(r.L.g.takeoffUtc)) + '</td><td class="txt' + (r.odd ? ' dim' : '') + '">' + esc(r.p.from) + '→' + esc(r.p.to) + (r.odd ? ' <span class="pill">set aside</span>' : '') + '</td>' +
         '<td>' + hmm(r.planMin * 60) + '</td><td>' + hmm(r.L.g.airMin * 60) + '</td><td class="' + (r.tr > 1.05 ? 'amb' : '') + '">' + sgnMin(r.over).replace(' min', '') + '</td>' +
-        '<td class="fuelc">' + f1(r.planGal) + '</td><td class="fuelc">' + f1(r.L.g.gal) + '</td><td class="' + (r.fr > 1.05 ? 'amb' : '') + '">' + sgn(r.L.g.gal - r.planGal) + '</td><td>' + (r.L.g.hw != null ? f0(r.L.g.hw) : '—') + '</td><td class="txt">' + leanTag(r.L.f) + '</td></tr>').join('') +
+        '<td class="fuelc">' + f1(r.planGal) + '</td><td class="fuelc">' + f1(r.L.g.gal) + '</td><td class="' + (r.fr > 1.05 ? 'amb' : '') + '">' + (r.fr != null ? sgn(r.L.g.gal - r.planGal) : '—') + '</td><td>' + (r.L.g.hw != null ? f0(r.L.g.hw) : '—') + '</td><td class="txt">' + leanTag(r.L.f) + '</td></tr>').join('') +
       '</table></div><p class="note"><span class="src">Headwind in knots, true airspeed minus ground speed in level flight (negative is a tailwind). Δ in minutes and gallons.</span></p></details>';
     el.innerHTML = h;
     // both histograms on one scale so 1.00 lines up
     const H = { lo: 0.7, hi: 1.5, step: 0.025 };
     histChart($('chHistT'), good.map(r => r.tr), Object.assign({ title: 'Flight time', sub: 'actual ÷ (ETE + ' + S.arr + ' min); 1.00 = on plan', color: '#f5a623' }, H));
-    histChart($('chHistF'), good.map(r => r.fr), Object.assign({ title: 'Fuel', sub: 'gallons burned airborne ÷ planned (fuel to destination + ' + S.arr + ' min); 1.00 = on plan', color: '#4d94f0' }, H));
+    if (hasF) histChart($('chHistF'), goodF.map(r => r.fr), Object.assign({ title: 'Fuel', sub: 'gallons burned airborne ÷ planned (fuel to destination + ' + S.arr + ' min); 1.00 = on plan', color: '#4d94f0' }, H));
   }
 
   // ---------- headwind vs tailwind share of cruise time ----------
@@ -1272,7 +1313,7 @@
       if (f.windMin && (f.windMin[0] || f.windMin[1])){ h += f.windMin[0]; t += f.windMin[1]; nExact++; }
       else if (f.cruise && f.cruise.hw != null && f.cruise.min){ if (f.cruise.hw > 0) h += f.cruise.min; else t += f.cruise.min; nEst++; }
     }
-    if (h + t < 10){ el.innerHTML = fl.length && fl.every(f => f.noTas) ? '<p class="note">No wind split: these logs (Avidyne Entegra engine data) record no airspeed, so headwind and tailwind can’t be told apart.</p>' : '<p class="note">Not enough cruise time in this period.</p>'; return; }
+    if (h + t < 10){ el.innerHTML = fl.length && fl.every(f => f.noTas) ? '<p class="note">No wind split: these logs record no true airspeed' + (fl.some(f => f.src === 'avidyne') ? ' (Avidyne Entegra engine data has no airspeed at all)' : fl.some(f => f.noOat) ? ' (no OAT, so it can’t be worked out from IAS)' : '') + ', so headwind and tailwind can’t be told apart.</p>' : '<p class="note">Not enough cruise time in this period.</p>'; return; }
     const share = h / (h + t);
     const hwMed = medianOf(fl.filter(f => f.cruise).map(f => f.cruise.hw));
     const netHead = fl.filter(f => f.cruise && f.cruise.hw != null), nHead = netHead.filter(f => f.cruise.hw > 0).length;
@@ -1417,7 +1458,10 @@
     const hasT = expT.length >= 6;
     if (expFF.length < 5 || (!hasT && logsCur.some(p => p.tas != null))){
       DAX = null;
-      el.innerHTML = '<p class="note">Not enough steady lean-of-peak cruise stretches to draw historical curves (needs 6). Load more logs.</p>';
+      const fa = FL.filter(f => f.airMin >= 5 && !f.example);
+      el.innerHTML = fa.length && fa.every(f => f.noOat) ? '<p class="note">No density-altitude charts: these logs record no OAT, so density altitude can’t be worked out' + (fa.every(f => f.noFF) ? ', and they have no fuel flow either' : '') + '.</p>'
+        : fa.length && fa.every(f => f.noFF) ? '<p class="note">No density-altitude charts: ' + noFuelWhy(fa) + '.</p>'
+        : '<p class="note">Not enough steady lean-of-peak cruise stretches to draw historical curves (needs 6). Load more logs.</p>';
       $('chDaFf').innerHTML = $('chDaTas').innerHTML = ''; $('daOut').textContent = ''; return;
     }
     const lineFF = fitPoly(expFF.map(p => p.da / 1000), expFF.map(p => p.y), 1);
@@ -1469,6 +1513,8 @@
     const nPull = fl.filter(f => f.lopBasis === 'pull').length, nSweep = fl.filter(f => f.sweep).length;
     let h = '<p class="note">Fuel flow difference between the first and last cylinder to peak, from a slow lean through peak. GAMI calls under <b>0.5 gph</b> well balanced. <span class="src">Basis: calculated from the logs; the 0.5 gph mark is from GAMI’s Lean Test page. Only slow sweeps count (45 s or more, every cylinder peaking); a big pull is too quick. This period: ' + nSweep + ' sweep' + (nSweep === 1 ? '' : 's') + ', ' + nPull + ' big pull' + (nPull === 1 ? '' : 's') + '.</span></p>';
     if (fl.some(f => f.src === 'avidyne')) h = h.replace('</span></p>', ' Avidyne logs record every 6 s rather than every second, so peaks and spreads from them are less precise.</span></p>');
+    const fa = FL.filter(f => f.airMin >= 5 && !f.example);
+    if (!all.length && fa.length && fa.every(f => f.noEgt)){ el.innerHTML = '<p class="note">No GAMI spread: these logs record no EGTs (EGT gauges in the panel only show up here if they feed the logging unit).</p>'; return; }
     if (!all.length){ el.innerHTML = h + '<p class="note"><span class="src">No sweeps in the stored flights yet. To get one: in level cruise, start about 2 gph rich of peak and lean slowly (about 0.1 gph every few seconds) to well lean of peak.</span></p>'; return; }
     const last = all[all.length - 1], sp = all.map(f => f.sweep.spread), over = sp.filter(v => v >= 0.5).length;
     // leaning from rich, fuel flow falls: the first cylinder to peak does so at the highest fuel flow (v0.9.3: was reversed)
