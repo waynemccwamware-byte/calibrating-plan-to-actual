@@ -444,6 +444,9 @@
 </style>
 <!-- GGP-FOOTER-CSS END -->
 
+<style>/* 02-Dec-2026: same 12 px side margin in every app (title 16 px from the edge on a phone) */
+html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(12px, env(safe-area-inset-right)); }
+</style>
 </head>
 <body>
 <div class="rig">
@@ -451,7 +454,7 @@
   <div class="ggp-nav-row"><nav id="ggpNav" class="ggp-nav" aria-label="GeezerGeek Pilot apps"></nav></div>
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.9.17</span>
+    <span class="ver mono">v0.9.18</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, Avidyne Entegra engine logs, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. The logs are read on your device and never uploaded.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
