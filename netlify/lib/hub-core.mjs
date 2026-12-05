@@ -124,7 +124,7 @@ export async function sendEmail(to, subject, text) {
 // logKey = logger + first time stamp to the minute (UTC). The G1000 starts a new file at each power-up, so this names
 // one power-up; it catches a renamed copy of the same log (App Conventions §3f, "belt and braces").
 export function logHead(text) {
-  const head = text.slice(0, 200000).split(/\r?\n/, 40);
+  const head = text.slice(0, 400000).split(/\r?\n/, 600);   // a log's first rows can be undated until the GPS has a fix
   if (/^﻿?\s*Avidyne Engine Data Log/i.test(head[0] || '')) {
     const sw = (/DAU Software ID:\s*(\S+)/i.exec(head[0]) || [])[1] || '';
     const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{1,2}):(\d{2})/.exec(head[1] || '');
@@ -290,4 +290,15 @@ export async function driveUpload(access, folderId, name, bytes) {
   const r2 = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': 'text/csv' }, body: bytes });
   const j = await r2.json().catch(() => ({}));
   return r2.ok && j.id ? { ok: true, id: j.id } : { ok: false, why: 'Drive upload failed (HTTP ' + r2.status + ').' };
+}
+
+// Drive: delete one file the app made (drive.file covers it)
+export async function driveDelete(access, fileId) {
+  const r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId), { method: 'DELETE', headers: { Authorization: `Bearer ${access}` } });
+  return r.ok || r.status === 404;
+}
+// When a log's rows carry no date in the part read, its file name (log_YYMMDD_HHMMSS_…) gives the start in local time.
+export function nameStart(name) {
+  const m = /log_(\d{2})(\d{2})(\d{2})_(\d{2})(\d{2})/.exec(String(name || ''));
+  return m ? `20${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}` : '';
 }

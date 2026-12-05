@@ -86,7 +86,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.5 preview</span>
+    <span class="ver mono">v0.6 preview</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
@@ -381,7 +381,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   // ---- bulk load (archive) ----
   // Same reading as the server's logHead (netlify/lib/hub-core.mjs): keep the two in step.
   function logHead(text){
-    const head = text.slice(0, 200000).split(/\r?\n/, 40);
+    const head = text.slice(0, 400000).split(/\r?\n/, 600);
     if (/^\uFEFF?\s*Avidyne Engine Data Log/i.test(head[0] || '')){
       const sw = (/DAU Software ID:\s*(\S+)/i.exec(head[0]) || [])[1] || '';
       const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{1,2}):(\d{2})/.exec(head[1] || '');
@@ -454,7 +454,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     };
     async function one(f){
       const buf = await f.arrayBuffer();
-      const head = logHead(new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 200000))));
+      const head = logHead(new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 400000))));
       if (!head){ c.skip++; return; }
       const h = hex(await crypto.subtle.digest('SHA-256', buf));
       if (hs.has(h) || (head.logKey && ks.has(head.logKey))){ c.have++; return; }
@@ -579,7 +579,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
       if (f.gdrive) dv = f.gdrive.status === 'not sent' ? ['Not copied' + (f.gdrive.why && f.gdrive.why !== 'not copied' ? ': ' + f.gdrive.why : ''), 'st-bad'] : ['In Drive', 'st-ok'];
       if (f.savvy && f.savvy.status === 'there') s = ['Already in Savvy', 'st-ok'];
       const who = [f.airframe, f.sysId ? 'sys ' + f.sysId : ''].filter(Boolean).join(', ');
-      return `<tr><td class="mono">${esc(fmtUtc(f.startUtc))}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="${fl[1]}">${esc(fl[0])}</td><td class="${dv[1]}">${esc(dv[0])}</td><td class="file hide-phone">${esc(f.name)} <button class="btn rm" data-rm="${esc(f.name)}" title="Remove this log from the hub">Remove</button></td></tr>`;
+      return `<tr><td class="mono">${f.startUtc ? esc(fmtUtc(f.startUtc)) : f.startLocal ? esc(fmtUtc(f.startLocal).replace(/Z$/, ' L')) + '<div class="lbl">local, from the file name</div>' : '—'}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="${fl[1]}">${esc(fl[0])}</td><td class="${dv[1]}">${esc(dv[0])}</td><td class="file hide-phone">${esc(f.name)} <button class="btn rm" data-rm="${esc(f.name)}" title="Remove this log from the hub">Remove</button></td></tr>`;
     }).join('') || '<tr><td colspan="6" class="lbl">No logs yet.</td></tr>';
     const ns = j.savvyNotSent;
     $('pushRow').hidden = !ns;
@@ -607,7 +607,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   $('rows').addEventListener('click', async e => {
     const b = e.target.closest('[data-rm]'); if (!b) return;
     const name = b.getAttribute('data-rm');
-    if (!confirm('Remove ' + name + ' from the hub? Savvy and FlySto keep what they already have: delete it there first if needed (the hub then re-reads FlySto\'s latest flight).')) return;
+    if (!confirm('Remove ' + name + ' from the hub and its copy in your Google Drive? Savvy and FlySto keep what they already have: delete it there first if needed (the hub then re-reads FlySto\'s latest flight).')) return;
     try { await call('forget', { json: { name } }); refreshAll(); } catch (err) { alert(err.message); }
   });
 
