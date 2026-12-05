@@ -138,9 +138,11 @@ export default async (req, context) => {
       u.signin = { oh: await sha(code), lh: await sha(lt), exp: Date.now() + SIGNIN_MIN * 60e3, tries: 0, rid };
       await B.set('req/' + rid, { id: u.id, exp: u.signin.exp, ok: false });
       await B.set('user/' + u.id, u);
-      const link = `${appUrl}#s=${u.id}.${lt}`;
+      // the link goes back to the app that asked (Calibrating's step 1 asks with from: 'calibrating')
+      const fromCal = body.from === 'calibrating';
+      const link = fromCal ? `${url.origin}/#hubs=${u.id}.${lt}` : `${appUrl}#s=${u.id}.${lt}`;
       const r = await sendEmail(u.email, `Sign in to the Flight Log Hub (code ${code})`,
-        `Tap to sign in:\n${link}\n\nThe page where you asked signs itself in, whichever browser this link opens in. The link works for ${SIGNIN_MIN} minutes.\n\nOr type this code on that page: ${code}\n\nIf you didn't ask for this, ignore this email; nothing changes.\n\n--\nFlight Log Hub · Calibrating your Plan to Actual Flight Data (GeezerGeek Pilot)`);
+        `Tap to sign in${fromCal ? ' (opens Calibrating your Plan to Actual Flight Data)' : ''}:\n${link}\n\nThe page where you asked signs itself in, whichever browser this link opens in. The link works for ${SIGNIN_MIN} minutes.\n\nOr type this code on that page: ${code}\n\nIf you didn't ask for this, ignore this email; nothing changes.\n\n--\nFlight Log Hub · Calibrating your Plan to Actual Flight Data (GeezerGeek Pilot)`);
       if (!r.ok) return json(502, { error: 'The email didn\'t go out: ' + (r.why || 'HTTP ' + r.status) });
       return json(200, { ok: true, minutes: SIGNIN_MIN, rid });
     }
