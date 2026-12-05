@@ -197,7 +197,7 @@ export default async (req, context) => {
       const body = await req.json().catch(() => ({}));
       if (body.clear) { delete u.flysto; await B.set('user/' + id, u); return json(200, pubUser(u)); }
       const token = String(body.token || '').trim();
-      if (!/^[A-Za-z0-9._~+\/=-]{16,400}$/.test(token)) return json(400, { error: 'That doesn\'t look like a FlySto token (flysto.net → Account → API).' });
+      if (!/^[A-Za-z0-9._~+\/=-]{8,400}$/.test(token)) return json(400, { error: 'That doesn\'t look like a FlySto token (flysto.net → Account → API).' });
       const r = await flystoLogs(token);
       if (!r.ok) return json(400, { error: r.why });
       u.flysto = { box: await seal(token), latestDay: r.latestDay, count: r.count, shape: r.shape, at: new Date().toISOString() };
