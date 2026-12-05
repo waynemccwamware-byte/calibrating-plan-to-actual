@@ -301,7 +301,13 @@ export default async (req, context) => {
       const sent = (await B.get('sent/' + id)) || {};
       for (const k of Object.keys(sent)) if (sent[k] && sent[k][f.h]) delete sent[k][f.h];
       await B.set('sent/' + id, sent);
-      return json(200, { ok: true, removed: f.name });
+      // ask FlySto again for its latest flight, so a removed test or mistaken log no longer moves the "already there" date
+      let flystoLatest = null;
+      if (u.flysto && u.flysto.box) {
+        const r = await flystoLogs(await unseal(u.flysto.box)).catch(() => null);
+        if (r && r.ok) { u.flysto.latestDay = r.latestDay; u.flysto.count = r.count; await B.set('user/' + id, u); flystoLatest = r.latestDay; }
+      }
+      return json(200, { ok: true, removed: f.name, flystoLatest });
     }
 
     if (op === 'signout' && req.method === 'POST') {
