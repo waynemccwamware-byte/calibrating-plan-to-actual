@@ -190,4 +190,58 @@ export async function savvyStatus(token, fileId) {
   const j = await r.json().catch(() => null);
   return j && j.status ? String(j.status).replace(/\s*\(.*\)$/, '').trim() : null;
 }
+// ---------------------------------------------------------------- FlySto (public API, token from flysto.net/account/api)
+// No official doc found (05-Dec-2026). Endpoints from the open-source G3X uploader github.com/elvinzhou/g3xuploader
+// (flysto.py, FLYSTO_UPLOAD_DESIGN.md): GET /public-api/logs?type=all lists logs; POST /public-api/log-upload takes a zip
+// holding one log (Content-Type application/zip). Both with Authorization: Bearer <token>. Its notes say FlySto does not
+// skip duplicates, so the hub's own record decides what to send. Upload by token was unconfirmed there; tested here.
+const FLYSTO = 'https://www.flysto.net';
+const listOf = j => Array.isArray(j) ? j : (j && (j.logs || j.data || j.items || j.results || j.content)) || [];
+const dayOf = v => { const s = String(v || ''); const m = /^(\d{4}-\d{2}-\d{2})/.exec(s); if (m) return m[1]; const t = Date.parse(s + ' UTC'); return isFinite(t) ? new Date(t).toISOString().slice(0, 10) : ''; };
+export function flystoLogDay(l) {
+  return dayOf(l.takeoff || l.takeoffTime || l.takeoff_time || l.start || l.startTime || l.landing || l.landingTime) || dayOf(l.date);
+}
+export async function flystoLogs(token) {
+  const r = await fetch(`${FLYSTO}/public-api/logs?type=all`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+  if (r.status === 401 || r.status === 403) return { ok: false, why: `FlySto did not accept that token (HTTP ${r.status}).` };
+  const text = await r.text();
+  if (!r.ok) return { ok: false, why: `FlySto answered HTTP ${r.status}.` };
+  let j = null; try { j = JSON.parse(text); } catch (e) { return { ok: false, why: 'FlySto answered with something other than JSON.' }; }
+  const list = listOf(j);
+  const days = list.map(flystoLogDay).filter(Boolean).sort();
+  // shape: field names only (no values), to see what FlySto sends
+  const shape = { top: Array.isArray(j) ? 'array' : Object.keys(j || {}).slice(0, 12), item: list[0] ? Object.keys(list[0]).slice(0, 25) : [] };
+  return { ok: true, count: list.length, latestDay: days[days.length - 1] || '', shape };
+}
+
+// Minimal zip (one deflated file), dependency-free.
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+export async function zipOne(name, bytes) {
+  const s = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const data = new Uint8Array(await new Response(s).arrayBuffer());
+  const nm = new TextEncoder().encode(name), crc = crc32(bytes);
+  const loc = new DataView(new ArrayBuffer(30));
+  loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(8, 8, true);
+  loc.setUint32(14, crc, true); loc.setUint32(18, data.length, true); loc.setUint32(22, bytes.length, true); loc.setUint16(26, nm.length, true);
+  const cen = new DataView(new ArrayBuffer(46));
+  cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(10, 8, true);
+  cen.setUint32(16, crc, true); cen.setUint32(20, data.length, true); cen.setUint32(24, bytes.length, true); cen.setUint16(28, nm.length, true);
+  const cenOff = 30 + nm.length + data.length;
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, 1, true); end.setUint16(10, 1, true);
+  end.setUint32(12, 46 + nm.length, true); end.setUint32(16, cenOff, true);
+  const parts = [new Uint8Array(loc.buffer), nm, data, new Uint8Array(cen.buffer), nm, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+export async function flystoSend(token, name, bytes) {
+  const zip = await zipOne(name, bytes);
+  const r = await fetch(`${FLYSTO}/public-api/log-upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/zip' }, body: zip });
+  let body = ''; try { body = (await r.text()).slice(0, 300); } catch (e) { /* ignore */ }
+  if (r.ok) return { ok: true, status: 'sent', http: r.status, note: body.slice(0, 120) };
+  return { ok: false, why: `FlySto refused the upload (HTTP ${r.status}${body ? ': ' + body.replace(/\s+/g, ' ').slice(0, 120) : ''}).` };
+}
+
 export const SAVVY_FINAL = new Set(['success', 'duplication', 'flight_duplication', 'partial', 'failure', 'timeout', 'file_not_found', 'unable_to_compute_hash']);

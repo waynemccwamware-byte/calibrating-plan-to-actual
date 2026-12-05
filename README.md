@@ -30,3 +30,7 @@ iPhone Shortcuts.
 - Env vars (Functions scope, secret): `HUB_KEY` (32 random bytes, base64: `openssl rand -base64 32`), `RESEND_API_KEY`
   (same Resend key as Tracking; sender hub@alerts.wamware.com, domain already verified). Optional `HUB_FROM`.
 - Storage: Blobs store `calibrating-hub` (see the header of `hub.mjs`).
+- FlySto (v0.2): `POST https://www.flysto.net/public-api/log-upload` with `Authorization: Bearer <token>` and a zip holding
+  one log; `GET /public-api/logs?type=all` lists logs. No official doc found; taken from github.com/elvinzhou/g3xuploader.
+  FlySto doesn't skip repeats, so on connecting, stored logs dated up to FlySto's latest flight count as already there,
+  and later uploads on or before that day are not sent ("Send stored logs to FlySto" sends any that were missed).
