@@ -13,6 +13,7 @@
 //   POST ?op=flysto {token}|{clear:true}   check and keep the FlySto token; logs dated up to FlySto's latest flight count as
 //                                     already there (FlySto doesn't skip duplicates, so the hub must not resend them)
 //   POST ?op=push&to=savvy|flysto     send stored logs that destination doesn't have yet (up to 5 a call; the page repeats)
+//   POST ?op=forget {name}           remove one stored log from the hub
 //   POST ?op=signout | ?op=delete
 //
 // Storage (Netlify Blobs, store `calibrating-hub`): user/<id> · sess/<id> · emails {sha256(address): id} · files/<id>
@@ -286,6 +287,21 @@ export default async (req, context) => {
       }
       if (to === 'flysto') await B.set('user/' + id, u);
       return json(200, { sent: done, remaining: Math.max(0, todo.length - done.length) });
+    }
+
+    // one stored log out of the hub (its archive copy and its send records); Savvy and FlySto keep what they have
+    if (op === 'forget' && req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      const files = (await B.get('files/' + id)) || { list: [] };
+      const i = files.list.findIndex(f => f.name === String(body.name || ''));
+      if (i < 0) return json(404, { error: 'No stored log by that name.' });
+      const [f] = files.list.splice(i, 1);
+      await B.set('files/' + id, files);
+      await B.del(`raw/${id}/${f.h}`).catch(() => {});
+      const sent = (await B.get('sent/' + id)) || {};
+      for (const k of Object.keys(sent)) if (sent[k] && sent[k][f.h]) delete sent[k][f.h];
+      await B.set('sent/' + id, sent);
+      return json(200, { ok: true, removed: f.name });
     }
 
     if (op === 'signout' && req.method === 'POST') {

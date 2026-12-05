@@ -53,6 +53,8 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
 .st-ok{ color:var(--ok); } .st-wait{ color:var(--amber); } .st-bad{ color:var(--alert); } .st-none{ color:var(--text-muted); }
 .drop{ border:1px dashed var(--bezel-hi); border-radius:8px; padding:14px; text-align:center; color:var(--text-muted); font-size:13px; }
 .drop.over{ border-color:var(--amber); color:var(--amber); }
+.btn.rm{ padding:2px 8px; font-size:11.5px; margin-left:6px; }
+.btn.rm:hover{ color:var(--alert); border-color:var(--alert); }
 [hidden]{ display:none !important; }
 
 /* ==== §3d Step cards: App Conventions, 01-Dec-2026. Keep last in this style block. ==== */
@@ -83,7 +85,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.2 preview</span>
+    <span class="ver mono">v0.3 preview</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto. Calibrating comes next.</p>
 
@@ -407,7 +409,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
       let fl = ['—', 'st-none'];
       if (f.flysto) fl = f.flysto.status === 'not sent' ? ['Not sent' + (f.flysto.why ? ': ' + f.flysto.why : ''), 'st-bad'] : f.flysto.status === 'there' ? ['Already in FlySto', 'st-ok'] : ['Sent to FlySto', 'st-ok'];
       const who = [f.airframe, f.sysId ? 'sys ' + f.sysId : ''].filter(Boolean).join(', ');
-      return `<tr><td class="mono">${esc(fmtUtc(f.startUtc))}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="${fl[1]}">${esc(fl[0])}</td><td class="file hide-phone">${esc(f.name)}</td></tr>`;
+      return `<tr><td class="mono">${esc(fmtUtc(f.startUtc))}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="${fl[1]}">${esc(fl[0])}</td><td class="file hide-phone">${esc(f.name)} <button class="btn rm" data-rm="${esc(f.name)}" title="Remove this log from the hub">Remove</button></td></tr>`;
     }).join('') || '<tr><td colspan="5" class="lbl">No logs yet.</td></tr>';
     const ns = j.savvyNotSent;
     $('pushRow').hidden = !ns;
@@ -419,6 +421,12 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     if (j.files.some(f => f.savvy && SAVVY_LABEL[f.savvy.status] && SAVVY_LABEL[f.savvy.status][1] === 'st-wait' && f.savvy.status !== 'partial')) pollTimer = setTimeout(loadFiles, 10000);
   }
   $('refreshBtn').onclick = loadFiles;
+  $('rows').addEventListener('click', async e => {
+    const b = e.target.closest('[data-rm]'); if (!b) return;
+    const name = b.getAttribute('data-rm');
+    if (!confirm('Remove ' + name + ' from the hub? Savvy and FlySto keep what they already have; delete it there yourself if needed.')) return;
+    try { await call('forget', { json: { name } }); refreshAll(); } catch (err) { alert(err.message); }
+  });
 
   // ---- link from the email: #s=<id>.<token> ----
   (async () => {
