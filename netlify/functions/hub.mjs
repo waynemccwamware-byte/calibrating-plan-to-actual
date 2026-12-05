@@ -10,12 +10,14 @@
 //   POST ?op=savvy {token}|{aircraftId}|{clear:true}   check and keep the Savvy token (sealed with HUB_KEY), pick the aircraft
 //   POST ?op=upload&name=<file>       body: the log, gzip-compressed by the page (header X-Gzip: 1) or plain
 //   GET  ?op=files                    stored logs, newest first, with each one's Savvy state (pending ones re-checked)
-//   POST ?op=push                     send stored logs Savvy doesn't have yet (up to 5 a call; the page repeats)
+//   POST ?op=flysto {token}|{clear:true}   check and keep the FlySto token; logs dated up to FlySto's latest flight count as
+//                                     already there (FlySto doesn't skip duplicates, so the hub must not resend them)
+//   POST ?op=push&to=savvy|flysto     send stored logs that destination doesn't have yet (up to 5 a call; the page repeats)
 //   POST ?op=signout | ?op=delete
 //
 // Storage (Netlify Blobs, store `calibrating-hub`): user/<id> · sess/<id> · emails {sha256(address): id} · files/<id>
 // {list} · raw/<id>/<sha256 of the file> (gzip) · sent/<id> {savvy: {<sha>: {fileId, status, at, why}}} · signin-limits · req/<rid>
-import { blobs, json, sha, rnd, gzip, gunzip, seal, unseal, sendEmail, emailReady, logHead, savvyAircraft, savvySend, savvyStatus, SAVVY_FINAL } from '../lib/hub-core.mjs';
+import { blobs, json, sha, rnd, gzip, gunzip, seal, unseal, sendEmail, emailReady, logHead, savvyAircraft, savvySend, savvyStatus, SAVVY_FINAL, flystoLogs, flystoSend } from '../lib/hub-core.mjs';
 
 const norm = e => String(e || '').trim().toLowerCase();
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/;
@@ -45,13 +47,27 @@ async function fromSession(B, req) {
 const pubUser = (u, extra = {}) => ({
   email: u.email, created: u.created,
   savvy: u.savvy ? { set: !!u.savvy.box, aircraftId: u.savvy.aircraftId || null, tail: u.savvy.tail || '', aircraft: u.savvy.aircraft || [] } : { set: false },
+  flysto: u.flysto ? { set: !!u.flysto.box, latestDay: u.flysto.latestDay || '', count: u.flysto.count || 0 } : { set: false },
   ...extra,
 });
-const fileRow = (f, sent) => {
-  const s = (sent.savvy || {})[f.h];
-  return { name: f.name, size: f.size, kind: f.kind, sysId: f.sysId, airframe: f.airframe, startUtc: f.startUtc, at: f.at,
-    savvy: s ? { status: s.status || (s.ok === false ? 'not sent' : 'sent'), why: s.why || '', at: s.at } : null };
-};
+const destRow = s => s ? { status: s.status || (s.ok === false ? 'not sent' : 'sent'), why: s.why || '', at: s.at } : null;
+const fileRow = (f, sent) => ({ name: f.name, size: f.size, kind: f.kind, sysId: f.sysId, airframe: f.airframe, startUtc: f.startUtc, at: f.at,
+  savvy: destRow((sent.savvy || {})[f.h]), flysto: destRow((sent.flysto || {})[f.h]) });
+const ready = (u, to) => to === 'savvy' ? !!(u.savvy && u.savvy.box && u.savvy.aircraftId) : !!(u.flysto && u.flysto.box);
+// FlySto keeps no duplicate check of its own: a log dated on or before the latest flight FlySto had when it was
+// connected (or the newest sent since) counts as already there and is not sent. Two flights on that last day: the
+// second one waits for "Send to FlySto" (better a missed send than a doubled flight).
+const flystoHas = (u, f) => !!(u.flysto && u.flysto.latestDay && f.startUtc && f.startUtc.slice(0, 10) <= u.flysto.latestDay);
+
+async function sendToFlysto(u, f, bytes, sent) {
+  sent.flysto = sent.flysto || {};
+  const r = await flystoSend(await unseal(u.flysto.box), f.name, bytes).catch(e => ({ ok: false, why: String(e.message || e) }));
+  sent.flysto[f.h] = r.ok ? { status: 'sent', http: r.http, note: r.note || '', at: new Date().toISOString() }
+    : { ok: false, status: 'not sent', why: r.why, at: new Date().toISOString() };
+  if (r.ok && f.startUtc && f.startUtc.slice(0, 10) > (u.flysto.latestDay || '')) u.flysto.latestDay = f.startUtc.slice(0, 10);
+  return sent.flysto[f.h];
+}
+const markThere = (sent, f) => { sent.flysto = sent.flysto || {}; sent.flysto[f.h] = { status: 'there', at: new Date().toISOString() }; return sent.flysto[f.h]; };
 
 async function sendToSavvy(B, u, id, f, bytes, sent) {
   const token = await unseal(u.savvy.box);
@@ -177,6 +193,23 @@ export default async (req, context) => {
       return json(400, { error: 'Nothing to change' });
     }
 
+    if (op === 'flysto' && req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      if (body.clear) { delete u.flysto; await B.set('user/' + id, u); return json(200, pubUser(u)); }
+      const token = String(body.token || '').trim();
+      if (!/^[A-Za-z0-9._~+\/=-]{16,400}$/.test(token)) return json(400, { error: 'That doesn\'t look like a FlySto token (flysto.net → Account → API).' });
+      const r = await flystoLogs(token);
+      if (!r.ok) return json(400, { error: r.why });
+      u.flysto = { box: await seal(token), latestDay: r.latestDay, count: r.count, shape: r.shape, at: new Date().toISOString() };
+      const files = (await B.get('files/' + id)) || { list: [] };
+      const sent = (await B.get('sent/' + id)) || {};
+      let marked = 0;
+      for (const f of files.list) if (!(sent.flysto || {})[f.h] && flystoHas(u, f)) { markThere(sent, f); marked++; }
+      await B.set('sent/' + id, sent);
+      await B.set('user/' + id, u);
+      return json(200, pubUser(u, { marked, shape: r.shape }));
+    }
+
     if (op === 'upload' && req.method === 'POST') {
       const name = String(url.searchParams.get('name') || '').split(/[\\/]/).pop().replace(/[^\w.\- ]/g, '_').slice(0, 120);
       if (!name) return json(400, { error: 'No file name' });
@@ -200,13 +233,15 @@ export default async (req, context) => {
       if (prev >= 0) files.list.splice(prev, 1);
       files.list.push(f);
       await B.set('files/' + id, files);
-      let savvy = null;
-      if (u.savvy && u.savvy.box && u.savvy.aircraftId) {
+      let savvy = null, flysto = null;
+      if (ready(u, 'savvy') || ready(u, 'flysto')) {
         const sent = (await B.get('sent/' + id)) || {};
-        savvy = await sendToSavvy(B, u, id, f, rawBytes, sent);
+        if (ready(u, 'savvy')) savvy = await sendToSavvy(B, u, id, f, rawBytes, sent);
+        if (ready(u, 'flysto')) flysto = flystoHas(u, f) ? markThere(sent, f) : await sendToFlysto(u, f, rawBytes, sent);
         await B.set('sent/' + id, sent);
+        if (flysto && flysto.status === 'sent') await B.set('user/' + id, u);
       }
-      return json(200, { result: prev >= 0 ? 'updated' : 'added', name, startUtc: head.startUtc, kind: head.kind, savvy });
+      return json(200, { result: prev >= 0 ? 'updated' : 'added', name, startUtc: head.startUtc, kind: head.kind, savvy, flysto });
     }
 
     if (op === 'files') {
@@ -229,23 +264,27 @@ export default async (req, context) => {
         }
       }
       const rows = files.list.slice().sort((a, b) => (b.startUtc || b.at).localeCompare(a.startUtc || a.at)).slice(0, 300).map(f => fileRow(f, sent));
-      const notSent = files.list.filter(f => { const s = (sent.savvy || {})[f.h]; return !s || s.ok === false; }).length;
-      return json(200, { files: rows, total: files.list.length, savvyNotSent: u.savvy && u.savvy.aircraftId ? notSent : null });
+      const notIn = to => files.list.filter(f => { const s = (sent[to] || {})[f.h]; return !s || s.ok === false; }).length;
+      return json(200, { files: rows, total: files.list.length, savvyNotSent: ready(u, 'savvy') ? notIn('savvy') : null, flystoNotSent: ready(u, 'flysto') ? notIn('flysto') : null });
     }
 
     if (op === 'push' && req.method === 'POST') {
-      if (!(u.savvy && u.savvy.box && u.savvy.aircraftId)) return json(400, { error: 'Add your Savvy token and aircraft first.' });
+      const to = url.searchParams.get('to') === 'flysto' ? 'flysto' : 'savvy';
+      if (!ready(u, to)) return json(400, { error: to === 'savvy' ? 'Add your Savvy token and aircraft first.' : 'Add your FlySto token first.' });
       const files = (await B.get('files/' + id)) || { list: [] };
       const sent = (await B.get('sent/' + id)) || {};
-      const todo = files.list.filter(f => { const s = (sent.savvy || {})[f.h]; return !s || s.ok === false; });
+      // "Send to FlySto" is the user's explicit choice, so it sends even logs dated on FlySto's last day
+      const todo = files.list.filter(f => { const s = (sent[to] || {})[f.h]; return !s || s.ok === false || (to === 'flysto' && url.searchParams.get('force') === '1' && s.status === 'there'); });
       const done = [];
       for (const f of todo.slice(0, PUSH_PER_CALL)) {
         const gz = await B.getBytes(`raw/${id}/${f.h}`);
         if (!gz) continue;
-        const r = await sendToSavvy(B, u, id, f, await gunzip(gz), sent);
-        done.push({ name: f.name, savvy: r });
+        const bytes = await gunzip(gz);
+        const r = to === 'savvy' ? await sendToSavvy(B, u, id, f, bytes, sent) : await sendToFlysto(u, f, bytes, sent);
+        done.push({ name: f.name, result: r });
         await B.set('sent/' + id, sent);
       }
+      if (to === 'flysto') await B.set('user/' + id, u);
       return json(200, { sent: done, remaining: Math.max(0, todo.length - done.length) });
     }
 

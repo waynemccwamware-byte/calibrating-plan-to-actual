@@ -83,9 +83,9 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.1 preview</span>
+    <span class="ver mono">v0.2 preview</span>
   </div>
-  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation. FlySto and Calibrating come next.</p>
+  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto. Calibrating comes next.</p>
 
   <div class="panel">
     <!-- signed out -->
@@ -141,8 +141,32 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
       <p class="status" id="savvyMsg"></p>
     </section>
 
+    <section class="step" id="flystoCard" hidden>
+      <div class="step-head"><div class="step-num">3</div><h2>FlySto</h2><span class="step-sub" id="flystoSub"></span></div>
+      <div id="flystoNew">
+        <p class="hint">In FlySto: Account → API → create a token, then copy it here. FlySto doesn't skip repeats, so on connecting the hub asks FlySto for your latest flight and counts every stored log up to that date as already there; only newer logs are sent.</p>
+        <div class="row">
+          <input type="password" id="flystoToken" autocomplete="off" spellcheck="false" placeholder="FlySto token" aria-label="FlySto token">
+          <button class="btn" id="flystoShow" type="button" aria-pressed="false">Show</button>
+          <button class="btn primary" id="flystoSave">Check and keep</button>
+        </div>
+      </div>
+      <div id="flystoSet" hidden>
+        <div class="row">
+          <span id="flystoInfo" class="lbl"></span>
+          <span style="flex:1"></span>
+          <button class="btn" id="flystoRemove">Remove token</button>
+        </div>
+        <div class="row" id="flystoPushRow" hidden>
+          <button class="btn primary" id="flystoPushBtn">Send stored logs to FlySto</button>
+          <span class="lbl" id="flystoPushNote"></span>
+        </div>
+      </div>
+      <p class="status" id="flystoMsg"></p>
+    </section>
+
     <section class="step" id="addCard" hidden>
-      <div class="step-head"><div class="step-num">3</div><h2>Add logs</h2><span class="step-sub">.csv from the card's data_log folder; repeats are skipped</span></div>
+      <div class="step-head"><div class="step-num">4</div><h2>Add logs</h2><span class="step-sub">.csv from the card's data_log folder; repeats are skipped</span></div>
       <p class="hint">Pick all the files in the SD card's <span class="mono">data_log</span> folder (on iPhone: Files → the card → data_log → Select → Select All). Logs already in the hub are skipped, so picking the whole folder each time is fine.</p>
       <div class="drop" id="drop">
         <input type="file" id="pick" multiple accept=".csv,.log,text/csv" hidden>
@@ -153,10 +177,10 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
 
     <section class="step" id="listCard" hidden>
-      <div class="step-head"><div class="step-num">4</div><h2>Stored logs</h2><span class="step-sub" id="listSub"></span>
+      <div class="step-head"><div class="step-num">5</div><h2>Stored logs</h2><span class="step-sub" id="listSub"></span>
         <span style="flex:1"></span><button class="btn" id="refreshBtn">Refresh</button></div>
       <div style="overflow-x:auto"><table>
-        <thead><tr><th>Log start (UTC)</th><th>Type</th><th>Savvy</th><th class="hide-phone">File</th></tr></thead>
+        <thead><tr><th>Log start (UTC)</th><th>Type</th><th>Savvy</th><th>FlySto</th><th class="hide-phone">File</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
     </section>
@@ -195,7 +219,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   function show(){
     const inn = !!session;
     $('signedOut').hidden = inn;
-    ['acct', 'savvyCard', 'addCard', 'listCard'].forEach(id => $(id).hidden = !inn);
+    ['acct', 'savvyCard', 'flystoCard', 'addCard', 'listCard'].forEach(id => $(id).hidden = !inn);
     if (inn) refreshAll();
   }
   async function refreshAll(){
@@ -203,6 +227,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     $('acctEmail').textContent = me.email;
     $('acctSub').textContent = me.stored + ' log' + (me.stored === 1 ? '' : 's') + ' stored';
     paintSavvy();
+    paintFlysto();
     loadFiles();
   }
 
@@ -277,18 +302,50 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     try { const u = await call('savvy', { json: { clear: true } }); me.savvy = u.savvy; paintSavvy(); msg('savvyMsg', 'Token removed. You can also delete it in Savvy under 3rd Party Apps.', 'ok'); }
     catch (e) { msg('savvyMsg', e.message, 'err'); }
   };
-  $('pushBtn').onclick = async () => {
-    $('pushBtn').disabled = true;
-    let n = 0;
+  async function pushAll(to, btn, msgEl, label){
+    $(btn).disabled = true;
+    let n = 0, bad = 0;
     try {
-      for (let i = 0; i < 100; i++){
-        const j = await call('push', { method: 'POST' });
-        n += j.sent.length;
-        msg('savvyMsg', 'Sent ' + n + ' to Savvy' + (j.remaining ? ', ' + j.remaining + ' to go…' : '.'), 'ok');
+      for (let i = 0; i < 1000; i++){
+        const j = await call('push', { method: 'POST', qs: '&to=' + to });
+        n += j.sent.length; bad += j.sent.filter(x => x.result && x.result.ok === false).length;
+        msg(msgEl, 'Sent ' + (n - bad) + ' to ' + label + (bad ? ', ' + bad + ' not sent' : '') + (j.remaining ? ', ' + j.remaining + ' to go…' : '.'), bad ? 'err' : 'ok');
         if (!j.remaining || !j.sent.length) break;
       }
-    } catch (e) { msg('savvyMsg', e.message, 'err'); }
-    $('pushBtn').disabled = false; loadFiles();
+    } catch (e) { msg(msgEl, e.message, 'err'); }
+    $(btn).disabled = false; loadFiles();
+  }
+  $('pushBtn').onclick = () => pushAll('savvy', 'pushBtn', 'savvyMsg', 'Savvy');
+  $('flystoPushBtn').onclick = () => pushAll('flysto', 'flystoPushBtn', 'flystoMsg', 'FlySto');
+
+  // ---- FlySto ----
+  function paintFlysto(){
+    const f = me && me.flysto || {};
+    $('flystoNew').hidden = !!f.set; $('flystoSet').hidden = !f.set;
+    $('flystoSub').textContent = f.set ? 'connected' : 'not connected';
+    if (f.set) $('flystoInfo').textContent = f.latestDay ? 'Logs dated after ' + fmtUtc(f.latestDay + 'T').replace(/ .*/, '') + ' are sent; earlier ones FlySto already has.' : 'FlySto had no flights when connected; every log is sent.';
+  }
+  $('flystoShow').onclick = () => {
+    const t = $('flystoToken'), on = t.type === 'password';
+    t.type = on ? 'text' : 'password'; $('flystoShow').textContent = on ? 'Hide' : 'Show'; $('flystoShow').setAttribute('aria-pressed', String(on));
+  };
+  $('flystoSave').onclick = async () => {
+    const token = $('flystoToken').value.trim();
+    if (!token) return;
+    $('flystoSave').disabled = true; msg('flystoMsg', 'Checking with FlySto…');
+    try {
+      const u = await call('flysto', { json: { token } });
+      me.flysto = u.flysto; $('flystoToken').value = ''; $('flystoToken').type = 'password'; $('flystoShow').textContent = 'Show'; paintFlysto();
+      msg('flystoMsg', 'FlySto accepted the token and lists ' + u.flysto.count + ' log' + (u.flysto.count === 1 ? '' : 's') + (u.flysto.latestDay ? ', latest ' + fmtUtc(u.flysto.latestDay + 'T').replace(/ .*/, '') : '') + '. ' + u.marked + ' stored log' + (u.marked === 1 ? '' : 's') + ' counted as already in FlySto.', 'ok');
+      loadFiles();
+    } catch (e) { msg('flystoMsg', e.message, 'err'); }
+    $('flystoSave').disabled = false;
+  };
+  $('flystoToken').addEventListener('keydown', e => { if (e.key === 'Enter') $('flystoSave').click(); });
+  $('flystoRemove').onclick = async () => {
+    if (!confirm('Remove the FlySto token from the hub? New logs will be stored but not sent to FlySto.')) return;
+    try { const u = await call('flysto', { json: { clear: true } }); me.flysto = u.flysto; paintFlysto(); msg('flystoMsg', 'Token removed. You can also delete it in FlySto under Account → API.', 'ok'); }
+    catch (e) { msg('flystoMsg', e.message, 'err'); }
   };
 
   // ---- add logs ----
@@ -300,7 +357,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   async function addFiles(list){
     const files = [...list].filter(f => /\.(csv|log)$/i.test(f.name));
     if (!files.length){ msg('addMsg', 'No .csv or .log files in that pick.', 'err'); return; }
-    const c = { added: 0, updated: 0, stored: 0, renamed: 0, skipped: 0, failed: 0, savvy: 0, savvyFail: 0 };
+    const c = { added: 0, updated: 0, stored: 0, renamed: 0, skipped: 0, failed: 0, savvy: 0, savvyFail: 0, fly: 0, flyThere: 0, flyFail: 0 };
     const fails = [];
     for (let i = 0; i < files.length; i++){
       const f = files[i];
@@ -311,6 +368,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
         const j = await call('upload', { method: 'POST', qs: '&name=' + encodeURIComponent(f.name), body: z || buf, headers: z ? { 'X-Gzip': '1' } : {} });
         c[j.result] = (c[j.result] || 0) + 1;
         if (j.savvy) j.savvy.ok === false ? (c.savvyFail++, fails.push(f.name + ': ' + j.savvy.why)) : c.savvy++;
+        if (j.flysto) j.flysto.ok === false ? (c.flyFail++, fails.push(f.name + ' (FlySto): ' + j.flysto.why)) : j.flysto.status === 'there' ? c.flyThere++ : c.fly++;
       } catch (e) { c.failed++; fails.push(f.name + ': ' + e.message); }
     }
     const parts = [];
@@ -321,8 +379,9 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     if (c.failed) parts.push(c.failed + ' failed');
     let t = (parts.join(', ') || 'Nothing new') + '.';
     if (c.savvy || c.savvyFail) t += ' Savvy: ' + c.savvy + ' sent' + (c.savvyFail ? ', ' + c.savvyFail + ' not sent' : '') + '.';
+    if (c.fly || c.flyThere || c.flyFail) t += ' FlySto: ' + c.fly + ' sent' + (c.flyThere ? ', ' + c.flyThere + ' already there' : '') + (c.flyFail ? ', ' + c.flyFail + ' not sent' : '') + '.';
     if (fails.length) t += ' ' + fails.slice(0, 3).join(' · ');
-    msg('addMsg', t, c.failed || c.savvyFail ? 'err' : 'ok');
+    msg('addMsg', t, c.failed || c.savvyFail || c.flyFail ? 'err' : 'ok');
     refreshAll();
   }
   $('pickBtn').onclick = () => $('pick').click();
@@ -345,12 +404,17 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     $('rows').innerHTML = j.files.map(f => {
       let s = ['—', 'st-none'];
       if (f.savvy) s = f.savvy.status === 'not sent' ? ['Not sent' + (f.savvy.why ? ': ' + f.savvy.why : ''), 'st-bad'] : (SAVVY_LABEL[f.savvy.status] || [f.savvy.status, 'st-wait']);
+      let fl = ['—', 'st-none'];
+      if (f.flysto) fl = f.flysto.status === 'not sent' ? ['Not sent' + (f.flysto.why ? ': ' + f.flysto.why : ''), 'st-bad'] : f.flysto.status === 'there' ? ['Already in FlySto', 'st-ok'] : ['Sent to FlySto', 'st-ok'];
       const who = [f.airframe, f.sysId ? 'sys ' + f.sysId : ''].filter(Boolean).join(', ');
-      return `<tr><td class="mono">${esc(fmtUtc(f.startUtc))}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="file hide-phone">${esc(f.name)}</td></tr>`;
-    }).join('') || '<tr><td colspan="4" class="lbl">No logs yet.</td></tr>';
+      return `<tr><td class="mono">${esc(fmtUtc(f.startUtc))}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="${fl[1]}">${esc(fl[0])}</td><td class="file hide-phone">${esc(f.name)}</td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="lbl">No logs yet.</td></tr>';
     const ns = j.savvyNotSent;
     $('pushRow').hidden = !ns;
     if (ns) $('pushNote').textContent = ns + ' stored log' + (ns === 1 ? '' : 's') + ' not in Savvy yet';
+    const nf = j.flystoNotSent;
+    $('flystoPushRow').hidden = !nf;
+    if (nf) $('flystoPushNote').textContent = nf + ' stored log' + (nf === 1 ? '' : 's') + ' not in FlySto yet';
     clearTimeout(pollTimer);
     if (j.files.some(f => f.savvy && SAVVY_LABEL[f.savvy.status] && SAVVY_LABEL[f.savvy.status][1] === 'st-wait' && f.savvy.status !== 'partial')) pollTimer = setTimeout(loadFiles, 10000);
   }
