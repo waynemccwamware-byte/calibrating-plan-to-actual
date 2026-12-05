@@ -7,6 +7,7 @@
 <title>Flight Log Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -85,9 +86,9 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.4 preview</span>
+    <span class="ver mono">v0.5 preview</span>
   </div>
-  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto. Calibrating comes next.</p>
+  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
   <div class="panel">
     <!-- signed out -->
@@ -167,8 +168,36 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
       <p class="status" id="flystoMsg"></p>
     </section>
 
+    <section class="step" id="driveCard" hidden>
+      <div class="step-head"><div class="step-num">4</div><h2>Google Drive archive</h2><span class="step-sub" id="driveSub"></span></div>
+      <div id="driveNew">
+        <p class="hint">Keeps a copy of every log in a "Flight Log Hub" folder in your own Google Drive. The hub asks Google only for access to files it creates there; it can't see anything else in your Drive.</p>
+        <div class="row"><button class="btn primary" id="driveConnect">Connect Google Drive</button></div>
+      </div>
+      <div id="driveSet" hidden>
+        <div class="row">
+          <span class="lbl" id="driveInfo"></span>
+          <span style="flex:1"></span>
+          <button class="btn" id="driveRemove">Disconnect</button>
+        </div>
+        <p class="hint" style="margin-top:8px"><b>Bulk load an archive</b> (once, for a big back-catalog such as a folder of old logs): each file is read on this device, skipped if the hub already has it, copied straight to your Drive and added to the hub's list. Savvy and FlySto are not sent these. You can stop and start again; it carries on where it stopped.</p>
+        <div class="row">
+          <input type="file" id="bulkPick" webkitdirectory multiple hidden>
+          <input type="file" id="bulkPickFiles" multiple accept=".csv,.log,text/csv" hidden>
+          <button class="btn primary" id="bulkBtn">Choose a folder</button>
+          <button class="btn" id="bulkFilesBtn">or choose files</button>
+          <button class="btn" id="bulkStop" hidden>Stop</button>
+        </div>
+        <div class="row" id="drivePushRow" hidden>
+          <button class="btn" id="drivePushBtn">Copy stored logs to Drive</button>
+          <span class="lbl" id="drivePushNote"></span>
+        </div>
+      </div>
+      <p class="status" id="driveMsg"></p>
+    </section>
+
     <section class="step" id="addCard" hidden>
-      <div class="step-head"><div class="step-num">4</div><h2>Add logs</h2><span class="step-sub">.csv from the card's data_log folder; repeats are skipped</span></div>
+      <div class="step-head"><div class="step-num">5</div><h2>Add logs</h2><span class="step-sub">.csv from the card's data_log folder; repeats are skipped</span></div>
       <p class="hint">Pick all the files in the SD card's <span class="mono">data_log</span> folder (on iPhone: Files → the card → data_log → Select → Select All). Logs already in the hub are skipped, so picking the whole folder each time is fine.</p>
       <div class="drop" id="drop">
         <input type="file" id="pick" multiple accept=".csv,.log,text/csv" hidden>
@@ -179,10 +208,10 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
 
     <section class="step" id="listCard" hidden>
-      <div class="step-head"><div class="step-num">5</div><h2>Stored logs</h2><span class="step-sub" id="listSub"></span>
+      <div class="step-head"><div class="step-num">6</div><h2>Stored logs</h2><span class="step-sub" id="listSub"></span>
         <span style="flex:1"></span><button class="btn" id="refreshBtn">Refresh</button><button class="btn" id="listToggle" aria-expanded="true" aria-controls="listBody">Hide list</button></div>
       <div id="listBody" style="overflow-x:auto"><table>
-        <thead><tr><th>Log start (UTC)</th><th>Type</th><th>Savvy</th><th>FlySto</th><th class="hide-phone">File</th></tr></thead>
+        <thead><tr><th>Log start (UTC)</th><th>Type</th><th>Savvy</th><th>FlySto</th><th>Drive</th><th class="hide-phone">File</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
     </section>
@@ -221,7 +250,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   function show(){
     const inn = !!session;
     $('signedOut').hidden = inn;
-    ['acct', 'savvyCard', 'flystoCard', 'addCard', 'listCard'].forEach(id => $(id).hidden = !inn);
+    ['acct', 'savvyCard', 'flystoCard', 'driveCard', 'addCard', 'listCard'].forEach(id => $(id).hidden = !inn);
     if (inn) refreshAll();
   }
   async function refreshAll(){
@@ -230,6 +259,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     $('acctSub').textContent = me.stored + ' log' + (me.stored === 1 ? '' : 's') + ' stored';
     paintSavvy();
     paintFlysto();
+    paintDrive();
     loadFiles();
   }
 
@@ -319,6 +349,141 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   }
   $('pushBtn').onclick = () => pushAll('savvy', 'pushBtn', 'savvyMsg', 'Savvy');
   $('flystoPushBtn').onclick = () => pushAll('flysto', 'flystoPushBtn', 'flystoMsg', 'FlySto');
+  $('drivePushBtn').onclick = () => pushAll('gdrive', 'drivePushBtn', 'driveMsg', 'Drive');
+
+  // ---- Google Drive ----
+  function paintDrive(){
+    const d = me && me.gdrive || {};
+    $('driveNew').hidden = !!d.set; $('driveSet').hidden = !d.set;
+    $('driveSub').textContent = d.set ? 'connected' : 'not connected';
+    if (d.set) $('driveInfo').innerHTML = 'New logs are copied to ' + (d.link ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener">' + esc(d.folder || 'Flight Log Hub') + '</a>' : esc(d.folder || 'Flight Log Hub')) + ' in your Google Drive.';
+  }
+  $('driveConnect').onclick = () => {
+    if (!(window.google && google.accounts && google.accounts.oauth2)) { msg('driveMsg', "Google's sign-in didn't load. Reload the page and try again.", 'err'); return; }
+    const client = google.accounts.oauth2.initCodeClient({
+      client_id: me.googleClientId, scope: 'https://www.googleapis.com/auth/drive.file', ux_mode: 'popup',
+      callback: async resp => {
+        if (!resp || !resp.code) { msg('driveMsg', 'Google sign-in was cancelled.', 'err'); return; }
+        msg('driveMsg', 'Connecting…');
+        try { const u = await call('gconnect', { json: { code: resp.code }, headers: { 'X-Requested-With': 'XmlHttpRequest' } }); me.gdrive = u.gdrive; paintDrive(); msg('driveMsg', 'Google Drive connected; the "Flight Log Hub" folder is ready.', 'ok'); loadFiles(); }
+        catch (e) { msg('driveMsg', e.message, 'err'); }
+      },
+      error_callback: e => msg('driveMsg', 'Google sign-in did not finish' + (e && e.type ? ' (' + e.type + ')' : '') + '.', 'err'),
+    });
+    client.requestCode();
+  };
+  $('driveRemove').onclick = async () => {
+    if (!confirm('Disconnect Google Drive? Files already in your Drive stay there; new logs will not be copied.')) return;
+    try { const u = await call('gdisconnect', { method: 'POST' }); me.gdrive = u.gdrive; paintDrive(); msg('driveMsg', 'Disconnected. You can also remove Flight Log Hub at myaccount.google.com → Security → Third-party connections.', 'ok'); }
+    catch (e) { msg('driveMsg', e.message, 'err'); }
+  };
+
+  // ---- bulk load (archive) ----
+  // Same reading as the server's logHead (netlify/lib/hub-core.mjs): keep the two in step.
+  function logHead(text){
+    const head = text.slice(0, 200000).split(/\r?\n/, 40);
+    if (/^\uFEFF?\s*Avidyne Engine Data Log/i.test(head[0] || '')){
+      const sw = (/DAU Software ID:\s*(\S+)/i.exec(head[0]) || [])[1] || '';
+      const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{1,2}):(\d{2})/.exec(head[1] || '');
+      if (!m) return null;
+      const y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+      const t = y + '-' + String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0') + 'T' + String(m[4]).padStart(2, '0') + ':' + m[5];
+      return { kind: 'Avidyne', sysId: sw ? 'DAU ' + sw : '', airframe: '', startUtc: t, logKey: ['avidyne', sw, t].join('|') };
+    }
+    const meta = {}; let hdr = -1;
+    for (let i = 0; i < head.length; i++){
+      const l = head[i];
+      if (/^#airframe_info/i.test(l)) l.replace(/(\w+)="([^"]*)"/g, (m, k, v) => { meta[k] = v; return m; });
+      if (!l.startsWith('#') && /(^|,)lcltime(,|$)/.test(l.toLowerCase().replace(/\s+/g, ''))) { hdr = i; break; }
+    }
+    if (hdr < 0) return null;
+    const names = head[hdr].split(',').map(x => x.toLowerCase().replace(/\s+/g, ''));
+    const iD = names.indexOf('lcldate'), iT = names.indexOf('lcltime'), iO = names.indexOf('utcofst');
+    let startUtc = '';
+    for (let i = hdr + 1; i < head.length && !startUtc; i++){
+      const f = (head[i] || '').split(',');
+      const d = (f[iD] || '').trim(), t = (f[iT] || '').trim(), o = (f[iO] || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{1,2}:\d{2}/.test(t)) continue;
+      const om = /^([+-])?(\d{1,2}):?(\d{2})?/.exec(o);
+      const off = om ? (om[1] === '-' ? -1 : 1) * (+om[2] * 60 + +(om[3] || 0)) : 0;
+      const loc = Date.parse(d + 'T' + (t.length < 8 ? '0' + t : t) + 'Z');
+      if (isFinite(loc)) startUtc = new Date(loc - off * 60e3).toISOString().slice(0, 16);
+    }
+    const kind = /gtn/i.test(meta.airframe_name || '') || names.includes('fqtyc') ? 'GTN' : 'G1000';
+    const sysId = meta.system_id || '', airframe = meta.airframe_name || '';
+    return { kind, sysId, airframe, startUtc, logKey: startUtc ? [kind.toLowerCase(), sysId || airframe, startUtc].join('|') : '' };
+  }
+  const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  let bulkStop = false, gTok = null;
+  async function driveToken(force){
+    if (!force && gTok && gTok.exp - Date.now() > 120e3) return gTok;
+    gTok = await call('gtoken'); return gTok;
+  }
+  async function driveUp(name, buf){
+    for (let attempt = 0; attempt < 3; attempt++){
+      const t = await driveToken(attempt > 0);
+      const r1 = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST',
+        headers: { Authorization: 'Bearer ' + t.access, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'text/csv' },
+        body: JSON.stringify({ name, parents: [t.folderId] }) });
+      if (r1.status === 401) continue;
+      const loc = r1.headers.get('Location');
+      if (!r1.ok || !loc) throw new Error('Drive refused the upload (HTTP ' + r1.status + ')');
+      const r2 = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': 'text/csv' }, body: buf });
+      if (r2.status === 401) continue;
+      const j = await r2.json().catch(() => ({}));
+      if (r2.ok && j.id) return j.id;
+      if (r2.status >= 500 || r2.status === 429) { await new Promise(r => setTimeout(r, 2000 * (attempt + 1))); continue; }
+      throw new Error('Drive upload failed (HTTP ' + r2.status + ')');
+    }
+    throw new Error('Drive upload failed after 3 tries');
+  }
+  async function bulkLoad(list){
+    const files = [...list].filter(f => /\.(csv|log)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+    if (!files.length){ msg('driveMsg', 'No .csv or .log files in that pick.', 'err'); return; }
+    bulkStop = false; $('bulkStop').hidden = false; $('bulkBtn').disabled = $('bulkFilesBtn').disabled = true;
+    const c = { done: 0, added: 0, have: 0, skip: 0, fail: 0 }, fails = [];
+    let known;
+    try { known = await call('known'); } catch (e) { msg('driveMsg', e.message, 'err'); return finish(); }
+    const hs = new Set(known.h), ks = new Set(known.keys);
+    let batch = [];
+    const flush = async () => { if (!batch.length) return; const b = batch; batch = []; const r = await call('index', { json: { items: b } }); c.added += r.added; c.have += r.dup; };
+    const t0 = Date.now();
+    const show = () => {
+      const left = files.length - c.done, per = c.done ? (Date.now() - t0) / c.done : 0;
+      msg('driveMsg', `${c.done} of ${files.length} read · ${c.added} added to Drive and the hub · ${c.have} already there · ${c.skip} not data logs` + (c.fail ? ` · ${c.fail} failed` : '') + (left && per ? ` · about ${Math.ceil(left * per / 60000)} min left` : ''), c.fail ? 'err' : 'ok');
+    };
+    async function one(f){
+      const buf = await f.arrayBuffer();
+      const head = logHead(new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 200000))));
+      if (!head){ c.skip++; return; }
+      const h = hex(await crypto.subtle.digest('SHA-256', buf));
+      if (hs.has(h) || (head.logKey && ks.has(head.logKey))){ c.have++; return; }
+      hs.add(h); if (head.logKey) ks.add(head.logKey);
+      const driveId = await driveUp(f.name, buf);
+      batch.push({ h, name: f.name, size: buf.byteLength, ...head, driveId });
+      if (batch.length >= 25) await flush();
+    }
+    let next = 0;
+    async function worker(){
+      while (!bulkStop && next < files.length){
+        const f = files[next++];
+        try { await one(f); } catch (e) { c.fail++; fails.push(f.name + ': ' + e.message); }
+        c.done++; if (c.done % 5 === 0 || c.done === files.length) show();
+      }
+    }
+    await Promise.all([worker(), worker(), worker()]);
+    try { await flush(); } catch (e) { c.fail++; fails.push('saving the list: ' + e.message); }
+    show();
+    if (bulkStop) msg('driveMsg', $('driveMsg').textContent + ' · stopped; choose the same folder again to carry on.', 'ok');
+    if (fails.length) msg('driveMsg', $('driveMsg').textContent + ' · ' + fails.slice(0, 3).join(' · '), 'err');
+    finish();
+    function finish(){ $('bulkStop').hidden = true; $('bulkBtn').disabled = $('bulkFilesBtn').disabled = false; refreshAll(); }
+  }
+  $('bulkBtn').onclick = () => $('bulkPick').click();
+  $('bulkFilesBtn').onclick = () => $('bulkPickFiles').click();
+  $('bulkPick').onchange = () => { const l = $('bulkPick').files; bulkLoad(l); $('bulkPick').value = ''; };
+  $('bulkPickFiles').onchange = () => { const l = $('bulkPickFiles').files; bulkLoad(l); $('bulkPickFiles').value = ''; };
+  $('bulkStop').onclick = () => { bulkStop = true; $('bulkStop').hidden = true; };
 
   // ---- FlySto ----
   function paintFlysto(){
@@ -359,7 +524,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   async function addFiles(list){
     const files = [...list].filter(f => /\.(csv|log)$/i.test(f.name));
     if (!files.length){ msg('addMsg', 'No .csv or .log files in that pick.', 'err'); return; }
-    const c = { added: 0, updated: 0, stored: 0, renamed: 0, skipped: 0, failed: 0, savvy: 0, savvyFail: 0, fly: 0, flyThere: 0, flyFail: 0 };
+    const c = { added: 0, updated: 0, stored: 0, renamed: 0, skipped: 0, failed: 0, savvy: 0, savvyFail: 0, fly: 0, flyThere: 0, flyFail: 0, dv: 0, dvFail: 0 };
     const fails = [];
     for (let i = 0; i < files.length; i++){
       const f = files[i];
@@ -370,6 +535,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
         const j = await call('upload', { method: 'POST', qs: '&name=' + encodeURIComponent(f.name), body: z || buf, headers: z ? { 'X-Gzip': '1' } : {} });
         c[j.result] = (c[j.result] || 0) + 1;
         if (j.savvy) j.savvy.ok === false ? (c.savvyFail++, fails.push(f.name + ': ' + j.savvy.why)) : c.savvy++;
+        if (j.gdrive) j.gdrive.ok === false ? (c.dvFail++, fails.push(f.name + ' (Drive): ' + j.gdrive.why)) : c.dv++;
         if (j.flysto) j.flysto.ok === false ? (c.flyFail++, fails.push(f.name + ' (FlySto): ' + j.flysto.why)) : j.flysto.status === 'there' ? c.flyThere++ : c.fly++;
       } catch (e) { c.failed++; fails.push(f.name + ': ' + e.message); }
     }
@@ -381,6 +547,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     if (c.failed) parts.push(c.failed + ' failed');
     let t = (parts.join(', ') || 'Nothing new') + '.';
     if (c.savvy || c.savvyFail) t += ' Savvy: ' + c.savvy + ' sent' + (c.savvyFail ? ', ' + c.savvyFail + ' not sent' : '') + '.';
+    if (c.dv || c.dvFail) t += ' Drive: ' + c.dv + ' copied' + (c.dvFail ? ', ' + c.dvFail + ' not copied' : '') + '.';
     if (c.fly || c.flyThere || c.flyFail) t += ' FlySto: ' + c.fly + ' sent' + (c.flyThere ? ', ' + c.flyThere + ' already there' : '') + (c.flyFail ? ', ' + c.flyFail + ' not sent' : '') + '.';
     if (fails.length) t += ' ' + fails.slice(0, 3).join(' · ');
     msg('addMsg', t, c.failed || c.savvyFail || c.flyFail ? 'err' : 'ok');
@@ -408,12 +575,18 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
       if (f.savvy) s = f.savvy.status === 'not sent' ? ['Not sent' + (f.savvy.why ? ': ' + f.savvy.why : ''), 'st-bad'] : (SAVVY_LABEL[f.savvy.status] || [f.savvy.status, 'st-wait']);
       let fl = ['—', 'st-none'];
       if (f.flysto) fl = f.flysto.status === 'not sent' ? ['Not sent' + (f.flysto.why ? ': ' + f.flysto.why : ''), 'st-bad'] : f.flysto.status === 'there' ? ['Already in FlySto', 'st-ok'] : ['Sent to FlySto', 'st-ok'];
+      let dv = ['—', 'st-none'];
+      if (f.gdrive) dv = f.gdrive.status === 'not sent' ? ['Not copied' + (f.gdrive.why && f.gdrive.why !== 'not copied' ? ': ' + f.gdrive.why : ''), 'st-bad'] : ['In Drive', 'st-ok'];
+      if (f.savvy && f.savvy.status === 'there') s = ['Already in Savvy', 'st-ok'];
       const who = [f.airframe, f.sysId ? 'sys ' + f.sysId : ''].filter(Boolean).join(', ');
-      return `<tr><td class="mono">${esc(fmtUtc(f.startUtc))}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="${fl[1]}">${esc(fl[0])}</td><td class="file hide-phone">${esc(f.name)} <button class="btn rm" data-rm="${esc(f.name)}" title="Remove this log from the hub">Remove</button></td></tr>`;
-    }).join('') || '<tr><td colspan="5" class="lbl">No logs yet.</td></tr>';
+      return `<tr><td class="mono">${esc(fmtUtc(f.startUtc))}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="${fl[1]}">${esc(fl[0])}</td><td class="${dv[1]}">${esc(dv[0])}</td><td class="file hide-phone">${esc(f.name)} <button class="btn rm" data-rm="${esc(f.name)}" title="Remove this log from the hub">Remove</button></td></tr>`;
+    }).join('') || '<tr><td colspan="6" class="lbl">No logs yet.</td></tr>';
     const ns = j.savvyNotSent;
     $('pushRow').hidden = !ns;
     if (ns) $('pushNote').textContent = ns + ' stored log' + (ns === 1 ? '' : 's') + ' not in Savvy yet';
+    const nd = j.gdriveNotSent;
+    $('drivePushRow').hidden = !nd;
+    if (nd) $('drivePushNote').textContent = nd + ' stored log' + (nd === 1 ? '' : 's') + ' not in Drive yet';
     const nf = j.flystoNotSent;
     $('flystoPushRow').hidden = !nf;
     if (nf) $('flystoPushNote').textContent = nf + ' stored log' + (nf === 1 ? '' : 's') + ' not in FlySto yet';

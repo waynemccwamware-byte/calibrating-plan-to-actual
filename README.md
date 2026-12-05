@@ -34,3 +34,12 @@ iPhone Shortcuts.
   one log; `GET /public-api/logs?type=all` lists logs. No official doc found; taken from github.com/elvinzhou/g3xuploader.
   FlySto doesn't skip repeats, so on connecting, stored logs dated up to FlySto's latest flight count as already there,
   and later uploads on or before that day are not sent ("Send stored logs to FlySto" sends any that were missed).
+- Google Drive (v0.5): each user's own Drive, scope `drive.file` only (Google: "Recommended, Non-sensitive"). Cloud
+  project `geezergeek-flight-log-hub`, consent screen in Testing (test user waynemcc.wamware@gmail.com), Web client
+  for https://calibrating-plan-to-actual.netlify.app only (previews can't connect Drive). The page gets a code with
+  Google Identity Services (accounts.google.com/gsi/client, popup); `gconnect` trades it for a refresh token sealed
+  with `HUB_KEY` (env `GOOGLE_CLIENT_SECRET`). New uploads are copied to the "Flight Log Hub" Drive folder by the server.
+- Bulk load (v0.5): the page reads each file, skips ones the hub has (same fingerprint or logger + start minute),
+  uploads the rest straight to Drive with a short-lived token from `gtoken`, and sends index entries to `index`
+  (no raw copy in Netlify Blobs; Savvy and FlySto counted as already having them). Three files at a time; resumable
+  by choosing the same folder again. The page's `logHead` copies the server's (hub-core.mjs): keep the two in step.
