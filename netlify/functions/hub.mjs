@@ -19,12 +19,14 @@
 //   GET  ?op=known                    fingerprints and logger keys of every stored log (the bulk load skips these)
 //   POST ?op=index {items:[…]}        bulk load: index entries for logs the page put in Drive (no raw copy in Netlify;
 //                                     Savvy and FlySto counted as already having them)
+//   GET  ?op=catalog                  every stored log, compact (Calibrating syncs from this)
+//   GET  ?op=raw&h=<sha>              one stored log's gzip bytes, when the hub keeps a copy (otherwise it's in Drive)
 //   POST ?op=forget {name}           remove one stored log from the hub
 //   POST ?op=signout | ?op=delete
 //
 // Storage (Netlify Blobs, store `calibrating-hub`): user/<id> · sess/<id> · emails {sha256(address): id} · files/<id>
 // {list} · raw/<id>/<sha256 of the file> (gzip) · sent/<id> {savvy: {<sha>: {fileId, status, at, why}}} · signin-limits · req/<rid>
-import { blobs, json, sha, rnd, gzip, gunzip, seal, unseal, sendEmail, emailReady, logHead, savvyAircraft, savvySend, savvyStatus, SAVVY_FINAL, flystoLogs, flystoSend, googleExchange, googleAccess, driveFolder, driveUpload, GOOGLE_CLIENT_ID } from '../lib/hub-core.mjs';
+import { blobs, json, sha, rnd, gzip, gunzip, seal, unseal, sendEmail, emailReady, logHead, savvyAircraft, savvySend, savvyStatus, SAVVY_FINAL, flystoLogs, flystoSend, googleExchange, googleAccess, driveFolder, driveUpload, driveDelete, nameStart, GOOGLE_CLIENT_ID } from '../lib/hub-core.mjs';
 
 const norm = e => String(e || '').trim().toLowerCase();
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/;
@@ -59,7 +61,8 @@ const pubUser = (u, extra = {}) => ({
   ...extra,
 });
 const destRow = s => s ? { status: s.status || (s.ok === false ? 'not sent' : 'sent'), why: s.why || '', at: s.at } : null;
-const fileRow = (f, sent) => ({ name: f.name, size: f.size, kind: f.kind, sysId: f.sysId, airframe: f.airframe, startUtc: f.startUtc, at: f.at,
+const startOf = f => f.startUtc ? { startUtc: f.startUtc, startLocal: '' } : { startUtc: '', startLocal: nameStart(f.name) };
+const fileRow = (f, sent) => ({ name: f.name, size: f.size, kind: f.kind, sysId: f.sysId, airframe: f.airframe, ...startOf(f), at: f.at,
   savvy: destRow((sent.savvy || {})[f.h]), flysto: destRow((sent.flysto || {})[f.h]), gdrive: destRow((sent.gdrive || {})[f.h]), bulk: !!f.bulk });
 const ready = (u, to) => to === 'savvy' ? !!(u.savvy && u.savvy.box && u.savvy.aircraftId) : to === 'gdrive' ? !!(u.gdrive && u.gdrive.box && u.gdrive.folderId) : !!(u.flysto && u.flysto.box);
 const DRIVE_FOLDER = 'Flight Log Hub';
@@ -260,6 +263,23 @@ export default async (req, context) => {
       if (!a.ok) return json(400, { error: a.why });
       return json(200, { access: a.access, exp: a.exp, folderId: u.gdrive.folderId });
     }
+    if (op === 'catalog') {
+      const files = (await B.get('files/' + id)) || { list: [] };
+      const sent = (await B.get('sent/' + id)) || {};
+      const rows = files.list.map(f => {
+        const d = (sent.gdrive || {})[f.h];
+        return { h: f.h, name: f.name, size: f.size, kind: f.kind, sysId: f.sysId, airframe: f.airframe, ...startOf(f),
+          raw: !f.bulk, driveId: d && d.ok !== false && d.id ? d.id : null };
+      });
+      return json(200, { files: rows, drive: ready(u, 'gdrive') });
+    }
+    if (op === 'raw') {
+      const h = String(url.searchParams.get('h') || '');
+      if (!/^[0-9a-f]{64}$/.test(h)) return json(400, { error: 'Bad request' });
+      const gz = await B.getBytes(`raw/${id}/${h}`);
+      if (!gz) return json(404, { error: 'The hub keeps no copy of that log; it is in Google Drive.' });
+      return new Response(gz, { status: 200, headers: { 'content-type': 'application/gzip', 'cache-control': 'private, max-age=86400' } });
+    }
     if (op === 'known') {
       const files = (await B.get('files/' + id)) || { list: [] };
       return json(200, { h: files.list.map(f => f.h), keys: files.list.map(f => f.logKey).filter(Boolean), names: files.list.map(f => f.name) });
@@ -342,7 +362,8 @@ export default async (req, context) => {
           await B.set('sent/' + id, sent);
         }
       }
-      const rows = files.list.slice().sort((a, b) => (b.startUtc || b.at).localeCompare(a.startUtc || a.at)).slice(0, 300).map(f => fileRow(f, sent));
+      const key = f => f.startUtc || nameStart(f.name) || f.at;
+      const rows = files.list.slice().sort((a, b) => key(b).localeCompare(key(a))).slice(0, 300).map(f => fileRow(f, sent));
       const notIn = to => files.list.filter(f => { const s = (sent[to] || {})[f.h]; return !s || s.ok === false; }).length;
       return json(200, { files: rows, total: files.list.length, savvyNotSent: ready(u, 'savvy') ? notIn('savvy') : null, flystoNotSent: ready(u, 'flysto') ? notIn('flysto') : null,
         gdriveNotSent: ready(u, 'gdrive') ? files.list.filter(f => !f.bulk && (!(sent.gdrive || {})[f.h] || sent.gdrive[f.h].ok === false)).length : null });
@@ -378,6 +399,10 @@ export default async (req, context) => {
       await B.set('files/' + id, files);
       await B.del(`raw/${id}/${f.h}`).catch(() => {});
       const sent = (await B.get('sent/' + id)) || {};
+      // its copy in the user's Drive goes too, so the hub stays the one list (Savvy and FlySto keep theirs)
+      const dv = (sent.gdrive || {})[f.h];
+      let driveGone = null;
+      if (dv && dv.id && ready(u, 'gdrive')) { const a = await gAccess(u); driveGone = a.ok ? await driveDelete(a.access, dv.id).catch(() => false) : false; }
       for (const k of Object.keys(sent)) if (sent[k] && sent[k][f.h]) delete sent[k][f.h];
       await B.set('sent/' + id, sent);
       // ask FlySto again for its latest flight, so a removed test or mistaken log no longer moves the "already there" date
@@ -386,7 +411,7 @@ export default async (req, context) => {
         const r = await flystoLogs(await unseal(u.flysto.box)).catch(() => null);
         if (r && r.ok) { u.flysto.latestDay = r.latestDay; u.flysto.count = r.count; await B.set('user/' + id, u); flystoLatest = r.latestDay; }
       }
-      return json(200, { ok: true, removed: f.name, flystoLatest });
+      return json(200, { ok: true, removed: f.name, flystoLatest, driveGone });
     }
 
     if (op === 'signout' && req.method === 'POST') {
