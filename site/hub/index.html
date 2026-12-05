@@ -85,7 +85,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.3 preview</span>
+    <span class="ver mono">v0.4 preview</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto. Calibrating comes next.</p>
 
@@ -180,8 +180,8 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
 
     <section class="step" id="listCard" hidden>
       <div class="step-head"><div class="step-num">5</div><h2>Stored logs</h2><span class="step-sub" id="listSub"></span>
-        <span style="flex:1"></span><button class="btn" id="refreshBtn">Refresh</button></div>
-      <div style="overflow-x:auto"><table>
+        <span style="flex:1"></span><button class="btn" id="refreshBtn">Refresh</button><button class="btn" id="listToggle" aria-expanded="true" aria-controls="listBody">Hide list</button></div>
+      <div id="listBody" style="overflow-x:auto"><table>
         <thead><tr><th>Log start (UTC)</th><th>Type</th><th>Savvy</th><th>FlySto</th><th class="hide-phone">File</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
@@ -421,6 +421,16 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     if (j.files.some(f => f.savvy && SAVVY_LABEL[f.savvy.status] && SAVVY_LABEL[f.savvy.status][1] === 'st-wait' && f.savvy.status !== 'partial')) pollTimer = setTimeout(loadFiles, 10000);
   }
   $('refreshBtn').onclick = loadFiles;
+  // Hide list / Show list, remembered on this device
+  const LKEY = 'cpa-hub-list-hidden';
+  function setList(hidden){
+    $('listBody').hidden = hidden; $('refreshBtn').hidden = hidden;
+    $('listToggle').textContent = hidden ? 'Show list' : 'Hide list';
+    $('listToggle').setAttribute('aria-expanded', String(!hidden));
+    try { localStorage.setItem(LKEY, hidden ? '1' : '0'); } catch (e) {}
+  }
+  $('listToggle').onclick = () => setList(!$('listBody').hidden);
+  try { if (localStorage.getItem(LKEY) === '1') setList(true); } catch (e) {}
   $('rows').addEventListener('click', async e => {
     const b = e.target.closest('[data-rm]'); if (!b) return;
     const name = b.getAttribute('data-rm');
