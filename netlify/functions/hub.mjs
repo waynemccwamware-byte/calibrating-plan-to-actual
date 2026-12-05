@@ -13,12 +13,18 @@
 //   POST ?op=flysto {token}|{clear:true}   check and keep the FlySto token; logs dated up to FlySto's latest flight count as
 //                                     already there (FlySto doesn't skip duplicates, so the hub must not resend them)
 //   POST ?op=push&to=savvy|flysto     send stored logs that destination doesn't have yet (up to 5 a call; the page repeats)
+//   POST ?op=gconnect {code}          Google Drive: trade the page's authorization code for a refresh token, make the folder
+//   GET  ?op=gtoken                   a short-lived Drive access token + folder id, for the page's bulk load straight to Drive
+//   POST ?op=gdisconnect              forget the Drive connection (files stay in Drive)
+//   GET  ?op=known                    fingerprints and logger keys of every stored log (the bulk load skips these)
+//   POST ?op=index {items:[…]}        bulk load: index entries for logs the page put in Drive (no raw copy in Netlify;
+//                                     Savvy and FlySto counted as already having them)
 //   POST ?op=forget {name}           remove one stored log from the hub
 //   POST ?op=signout | ?op=delete
 //
 // Storage (Netlify Blobs, store `calibrating-hub`): user/<id> · sess/<id> · emails {sha256(address): id} · files/<id>
 // {list} · raw/<id>/<sha256 of the file> (gzip) · sent/<id> {savvy: {<sha>: {fileId, status, at, why}}} · signin-limits · req/<rid>
-import { blobs, json, sha, rnd, gzip, gunzip, seal, unseal, sendEmail, emailReady, logHead, savvyAircraft, savvySend, savvyStatus, SAVVY_FINAL, flystoLogs, flystoSend } from '../lib/hub-core.mjs';
+import { blobs, json, sha, rnd, gzip, gunzip, seal, unseal, sendEmail, emailReady, logHead, savvyAircraft, savvySend, savvyStatus, SAVVY_FINAL, flystoLogs, flystoSend, googleExchange, googleAccess, driveFolder, driveUpload, GOOGLE_CLIENT_ID } from '../lib/hub-core.mjs';
 
 const norm = e => String(e || '').trim().toLowerCase();
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/;
@@ -49,12 +55,29 @@ const pubUser = (u, extra = {}) => ({
   email: u.email, created: u.created,
   savvy: u.savvy ? { set: !!u.savvy.box, aircraftId: u.savvy.aircraftId || null, tail: u.savvy.tail || '', aircraft: u.savvy.aircraft || [] } : { set: false },
   flysto: u.flysto ? { set: !!u.flysto.box, latestDay: u.flysto.latestDay || '', count: u.flysto.count || 0 } : { set: false },
+  gdrive: u.gdrive ? { set: !!u.gdrive.box, link: u.gdrive.link || '', folder: u.gdrive.folder || '' } : { set: false }, googleClientId: GOOGLE_CLIENT_ID,
   ...extra,
 });
 const destRow = s => s ? { status: s.status || (s.ok === false ? 'not sent' : 'sent'), why: s.why || '', at: s.at } : null;
 const fileRow = (f, sent) => ({ name: f.name, size: f.size, kind: f.kind, sysId: f.sysId, airframe: f.airframe, startUtc: f.startUtc, at: f.at,
-  savvy: destRow((sent.savvy || {})[f.h]), flysto: destRow((sent.flysto || {})[f.h]) });
-const ready = (u, to) => to === 'savvy' ? !!(u.savvy && u.savvy.box && u.savvy.aircraftId) : !!(u.flysto && u.flysto.box);
+  savvy: destRow((sent.savvy || {})[f.h]), flysto: destRow((sent.flysto || {})[f.h]), gdrive: destRow((sent.gdrive || {})[f.h]), bulk: !!f.bulk });
+const ready = (u, to) => to === 'savvy' ? !!(u.savvy && u.savvy.box && u.savvy.aircraftId) : to === 'gdrive' ? !!(u.gdrive && u.gdrive.box && u.gdrive.folderId) : !!(u.flysto && u.flysto.box);
+const DRIVE_FOLDER = 'Flight Log Hub';
+const gCache = new Map();   // user id -> {access, exp}, for this function instance only
+async function gAccess(u) {
+  const c = gCache.get(u.id);
+  if (c && c.exp - Date.now() > 120e3) return { ok: true, ...c };
+  const r = await googleAccess(await unseal(u.gdrive.box));
+  if (r.ok) gCache.set(u.id, { access: r.access, exp: r.exp });
+  return r;
+}
+async function sendToDrive(u, f, bytes, sent) {
+  sent.gdrive = sent.gdrive || {};
+  const a = await gAccess(u);
+  const r = a.ok ? await driveUpload(a.access, u.gdrive.folderId, f.name, bytes).catch(e => ({ ok: false, why: String(e.message || e) })) : a;
+  sent.gdrive[f.h] = r.ok ? { status: 'sent', id: r.id, at: new Date().toISOString() } : { ok: false, status: 'not sent', why: r.why, at: new Date().toISOString() };
+  return sent.gdrive[f.h];
+}
 // FlySto keeps no duplicate check of its own: a log dated on or before the latest flight FlySto had when it was
 // connected (or the newest sent since) counts as already there and is not sent. Two flights on that last day: the
 // second one waits for "Send to FlySto" (better a missed send than a doubled flight).
@@ -211,6 +234,60 @@ export default async (req, context) => {
       return json(200, pubUser(u, { marked, shape: r.shape }));
     }
 
+    if (op === 'gconnect' && req.method === 'POST') {
+      if (req.headers.get('x-requested-with') !== 'XmlHttpRequest') return json(400, { error: 'Bad request' });
+      const body = await req.json().catch(() => ({}));
+      const r = await googleExchange(String(body.code || ''), url.origin);
+      if (!r.ok) return json(400, { error: r.why });
+      const prevRefresh = u.gdrive && u.gdrive.box ? await unseal(u.gdrive.box).catch(() => '') : '';
+      const refresh = r.refresh || prevRefresh;
+      if (!refresh) return json(400, { error: 'Google gave no lasting permission. At myaccount.google.com → Security → Third-party connections, remove Flight Log Hub, then connect again.' });
+      let folderId = u.gdrive && u.gdrive.folderId, link = u.gdrive && u.gdrive.link;
+      if (!folderId) {
+        const fo = await driveFolder(r.access, DRIVE_FOLDER);
+        if (!fo.ok) return json(400, { error: fo.why });
+        folderId = fo.id; link = fo.link;
+      }
+      u.gdrive = { box: await seal(refresh), folderId, link, folder: DRIVE_FOLDER, at: new Date().toISOString() };
+      gCache.set(u.id, { access: r.access, exp: r.exp });
+      await B.set('user/' + id, u);
+      return json(200, pubUser(u));
+    }
+    if (op === 'gdisconnect' && req.method === 'POST') { delete u.gdrive; gCache.delete(u.id); await B.set('user/' + id, u); return json(200, pubUser(u)); }
+    if (op === 'gtoken') {
+      if (!ready(u, 'gdrive')) return json(400, { error: 'Connect Google Drive first.' });
+      const a = await gAccess(u);
+      if (!a.ok) return json(400, { error: a.why });
+      return json(200, { access: a.access, exp: a.exp, folderId: u.gdrive.folderId });
+    }
+    if (op === 'known') {
+      const files = (await B.get('files/' + id)) || { list: [] };
+      return json(200, { h: files.list.map(f => f.h), keys: files.list.map(f => f.logKey).filter(Boolean), names: files.list.map(f => f.name) });
+    }
+    if (op === 'index' && req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      const items = Array.isArray(body.items) ? body.items.slice(0, 100) : [];
+      const files = (await B.get('files/' + id)) || { list: [] };
+      const sent = (await B.get('sent/' + id)) || {};
+      const hs = new Set(files.list.map(f => f.h)), ks = new Set(files.list.map(f => f.logKey).filter(Boolean));
+      let added = 0, dup = 0;
+      const at = new Date().toISOString();
+      for (const it of items) {
+        const h = String(it.h || '');
+        if (!/^[0-9a-f]{64}$/.test(h)) continue;
+        if (hs.has(h) || (it.logKey && ks.has(it.logKey))) { dup++; continue; }
+        const f = { h, name: String(it.name || '').slice(0, 120), size: +it.size || 0, kind: String(it.kind || ''), sysId: String(it.sysId || ''), airframe: String(it.airframe || ''),
+          startUtc: String(it.startUtc || ''), logKey: String(it.logKey || ''), at, bulk: true };
+        files.list.push(f); hs.add(h); if (f.logKey) ks.add(f.logKey); added++;
+        for (const k of ['savvy', 'flysto']) { sent[k] = sent[k] || {}; sent[k][h] = { status: 'there', at }; }
+        sent.gdrive = sent.gdrive || {};
+        sent.gdrive[h] = it.driveId ? { status: 'sent', id: String(it.driveId), at } : { ok: false, status: 'not sent', why: 'not copied', at };
+      }
+      await B.set('files/' + id, files);
+      await B.set('sent/' + id, sent);
+      return json(200, { added, dup, total: files.list.length });
+    }
+
     if (op === 'upload' && req.method === 'POST') {
       const name = String(url.searchParams.get('name') || '').split(/[\\/]/).pop().replace(/[^\w.\- ]/g, '_').slice(0, 120);
       if (!name) return json(400, { error: 'No file name' });
@@ -234,15 +311,16 @@ export default async (req, context) => {
       if (prev >= 0) files.list.splice(prev, 1);
       files.list.push(f);
       await B.set('files/' + id, files);
-      let savvy = null, flysto = null;
-      if (ready(u, 'savvy') || ready(u, 'flysto')) {
+      let savvy = null, flysto = null, gdrive = null;
+      if (ready(u, 'savvy') || ready(u, 'flysto') || ready(u, 'gdrive')) {
         const sent = (await B.get('sent/' + id)) || {};
+        if (ready(u, 'gdrive')) gdrive = await sendToDrive(u, f, rawBytes, sent);
         if (ready(u, 'savvy')) savvy = await sendToSavvy(B, u, id, f, rawBytes, sent);
         if (ready(u, 'flysto')) flysto = flystoHas(u, f) ? markThere(sent, f) : await sendToFlysto(u, f, rawBytes, sent);
         await B.set('sent/' + id, sent);
         if (flysto && flysto.status === 'sent') await B.set('user/' + id, u);
       }
-      return json(200, { result: prev >= 0 ? 'updated' : 'added', name, startUtc: head.startUtc, kind: head.kind, savvy, flysto });
+      return json(200, { result: prev >= 0 ? 'updated' : 'added', name, startUtc: head.startUtc, kind: head.kind, savvy, flysto, gdrive });
     }
 
     if (op === 'files') {
@@ -266,22 +344,23 @@ export default async (req, context) => {
       }
       const rows = files.list.slice().sort((a, b) => (b.startUtc || b.at).localeCompare(a.startUtc || a.at)).slice(0, 300).map(f => fileRow(f, sent));
       const notIn = to => files.list.filter(f => { const s = (sent[to] || {})[f.h]; return !s || s.ok === false; }).length;
-      return json(200, { files: rows, total: files.list.length, savvyNotSent: ready(u, 'savvy') ? notIn('savvy') : null, flystoNotSent: ready(u, 'flysto') ? notIn('flysto') : null });
+      return json(200, { files: rows, total: files.list.length, savvyNotSent: ready(u, 'savvy') ? notIn('savvy') : null, flystoNotSent: ready(u, 'flysto') ? notIn('flysto') : null,
+        gdriveNotSent: ready(u, 'gdrive') ? files.list.filter(f => !f.bulk && (!(sent.gdrive || {})[f.h] || sent.gdrive[f.h].ok === false)).length : null });
     }
 
     if (op === 'push' && req.method === 'POST') {
-      const to = url.searchParams.get('to') === 'flysto' ? 'flysto' : 'savvy';
-      if (!ready(u, to)) return json(400, { error: to === 'savvy' ? 'Add your Savvy token and aircraft first.' : 'Add your FlySto token first.' });
+      const to = ['flysto', 'gdrive'].includes(url.searchParams.get('to')) ? url.searchParams.get('to') : 'savvy';
+      if (!ready(u, to)) return json(400, { error: to === 'savvy' ? 'Add your Savvy token and aircraft first.' : to === 'gdrive' ? 'Connect Google Drive first.' : 'Add your FlySto token first.' });
       const files = (await B.get('files/' + id)) || { list: [] };
       const sent = (await B.get('sent/' + id)) || {};
       // "Send to FlySto" is the user's explicit choice, so it sends even logs dated on FlySto's last day
-      const todo = files.list.filter(f => { const s = (sent[to] || {})[f.h]; return !s || s.ok === false || (to === 'flysto' && url.searchParams.get('force') === '1' && s.status === 'there'); });
+      const todo = files.list.filter(f => { if (f.bulk) return false; const s = (sent[to] || {})[f.h]; return !s || s.ok === false || (to === 'flysto' && url.searchParams.get('force') === '1' && s.status === 'there'); });
       const done = [];
       for (const f of todo.slice(0, PUSH_PER_CALL)) {
         const gz = await B.getBytes(`raw/${id}/${f.h}`);
         if (!gz) continue;
         const bytes = await gunzip(gz);
-        const r = to === 'savvy' ? await sendToSavvy(B, u, id, f, bytes, sent) : await sendToFlysto(u, f, bytes, sent);
+        const r = to === 'savvy' ? await sendToSavvy(B, u, id, f, bytes, sent) : to === 'gdrive' ? await sendToDrive(u, f, bytes, sent) : await sendToFlysto(u, f, bytes, sent);
         done.push({ name: f.name, result: r });
         await B.set('sent/' + id, sent);
       }

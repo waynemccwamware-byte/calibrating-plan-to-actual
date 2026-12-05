@@ -245,3 +245,49 @@ export async function flystoSend(token, name, bytes) {
 }
 
 export const SAVVY_FINAL = new Set(['success', 'duplication', 'flight_duplication', 'partial', 'failure', 'timeout', 'file_not_found', 'unable_to_compute_hash']);
+
+// ---------------------------------------------------------------- Google Drive (each user's own Drive, scope drive.file)
+// Google Cloud project geezergeek-flight-log-hub (05-Dec-2026), consent screen in Testing, Web client below.
+// The page gets an authorization code with Google Identity Services (initCodeClient, popup); the server trades it for a
+// refresh token (sealed with HUB_KEY) using GOOGLE_CLIENT_SECRET. drive.file only reaches files this app creates.
+export const GOOGLE_CLIENT_ID = '1025137370531-vj3rj80nf6ue6ifvf2u2pt9bc52apu1s.apps.googleusercontent.com';
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export async function googleExchange(code, origin) {
+  const secret = env('GOOGLE_CLIENT_SECRET');
+  if (!secret) return { ok: false, why: 'GOOGLE_CLIENT_SECRET is not set on this site.' };
+  let last = '';
+  for (const redirect of [origin, 'postmessage']) {   // Google's guide: the calling page's origin; older GIS used "postmessage"
+    const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: GOOGLE_CLIENT_ID, client_secret: secret, redirect_uri: redirect, grant_type: 'authorization_code' }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return { ok: true, refresh: j.refresh_token || '', access: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1e3 };
+    last = j.error_description || j.error || ('HTTP ' + r.status);
+    if (j.error !== 'redirect_uri_mismatch') break;
+  }
+  return { ok: false, why: 'Google refused the sign-in: ' + last };
+}
+export async function googleAccess(refresh) {
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, client_secret: env('GOOGLE_CLIENT_SECRET') || '', refresh_token: refresh, grant_type: 'refresh_token' }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { ok: false, why: j.error === 'invalid_grant' ? 'Google Drive access was withdrawn; connect Drive again.' : 'Google answered ' + (j.error || r.status) };
+  return { ok: true, access: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1e3 };
+}
+export async function driveFolder(access, name) {
+  const r = await fetch('https://www.googleapis.com/drive/v3/files?fields=id,webViewLink', { method: 'POST',
+    headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }) });
+  const j = await r.json().catch(() => ({}));
+  return r.ok ? { ok: true, id: j.id, link: j.webViewLink } : { ok: false, why: 'Drive refused to make the folder (' + ((j.error && j.error.message) || r.status) + ').' };
+}
+// Resumable upload (works for any size): start a session, then send the bytes.
+export async function driveUpload(access, folderId, name, bytes) {
+  const r1 = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST',
+    headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'text/csv', 'X-Upload-Content-Length': String(bytes.length) },
+    body: JSON.stringify({ name, parents: [folderId] }) });
+  const loc = r1.headers.get('location');
+  if (!r1.ok || !loc) return { ok: false, why: 'Drive refused the upload (HTTP ' + r1.status + ').' };
+  const r2 = await fetch(loc, { method: 'PUT', headers: { 'Content-Type': 'text/csv' }, body: bytes });
+  const j = await r2.json().catch(() => ({}));
+  return r2.ok && j.id ? { ok: true, id: j.id } : { ok: false, why: 'Drive upload failed (HTTP ' + r2.status + ').' };
+}
