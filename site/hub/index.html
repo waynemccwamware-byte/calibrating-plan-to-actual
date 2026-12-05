@@ -122,6 +122,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
         <p class="hint">In Savvy: Account → 3rd Party Apps → type a name (e.g. Calibrating) → Save, then copy the token here. It is checked with Savvy and kept encrypted on the server; it is never shown again.</p>
         <div class="row">
           <input type="password" id="savvyToken" autocomplete="off" spellcheck="false" placeholder="Savvy token" aria-label="Savvy token">
+          <button class="btn" id="savvyShow" type="button" aria-pressed="false">Show</button>
           <button class="btn primary" id="savvySave">Check and keep</button>
         </div>
       </div>
@@ -253,13 +254,19 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     $('savvySave').disabled = true; msg('savvyMsg', 'Checking with Savvy…');
     try {
       const u = await call('savvy', { json: { token } });
-      me.savvy = u.savvy; $('savvyToken').value = ''; paintSavvy();
+      me.savvy = u.savvy; $('savvyToken').value = ''; $('savvyToken').type = 'password'; $('savvyShow').textContent = 'Show'; paintSavvy();
       msg('savvyMsg', 'Savvy accepted the token' + (u.savvy.tail ? '; logs go to ' + u.savvy.tail + '.' : '. Pick the aircraft.'), 'ok');
       loadFiles();
     } catch (e) { msg('savvyMsg', e.message, 'err'); }
     $('savvySave').disabled = false;
   };
   $('savvyToken').addEventListener('keydown', e => { if (e.key === 'Enter') $('savvySave').click(); });
+  $('savvyShow').onclick = () => {
+    const t = $('savvyToken'), on = t.type === 'password';
+    t.type = on ? 'text' : 'password';
+    $('savvyShow').textContent = on ? 'Hide' : 'Show';
+    $('savvyShow').setAttribute('aria-pressed', String(on));
+  };
   $('savvyPlane').onchange = async () => {
     if (!$('savvyPlane').value) return;
     try { const u = await call('savvy', { json: { aircraftId: $('savvyPlane').value } }); me.savvy = u.savvy; paintSavvy(); msg('savvyMsg', 'Logs go to ' + u.savvy.tail + '.', 'ok'); loadFiles(); }
