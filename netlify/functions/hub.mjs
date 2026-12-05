@@ -1,0 +1,273 @@
+// Flight Log Hub (Calibrating your Plan to Actual Flight Data) — one place to drop G1000 / GTN / Avidyne logs; the hub keeps
+// the raw files (your archive), skips repeats (App Conventions §3f) and forwards new ones to SavvyAviation. FlySto and
+// Calibrating itself come next (Wayne, 05-Dec-2026: build order 1 hub + Savvy, 2 FlySto, 3 Calibrating pulls, 4 Shortcuts).
+//
+// Accounts by email address, the Tracking Piston GA Accidents pattern (v0.51–v0.55): POST ?op=signin {email} emails a link
+// and a 6-digit code (30 minutes); ?op=verify trades either for a session (`<id>.<token>`, header X-Session) that lasts
+// until Sign out. ?op=waiting lets the page that asked sign itself in when the link is tapped in another browser.
+//
+//   GET  ?op=me                       account, Savvy settings (never the token), counts
+//   POST ?op=savvy {token}|{aircraftId}|{clear:true}   check and keep the Savvy token (sealed with HUB_KEY), pick the aircraft
+//   POST ?op=upload&name=<file>       body: the log, gzip-compressed by the page (header X-Gzip: 1) or plain
+//   GET  ?op=files                    stored logs, newest first, with each one's Savvy state (pending ones re-checked)
+//   POST ?op=push                     send stored logs Savvy doesn't have yet (up to 5 a call; the page repeats)
+//   POST ?op=signout | ?op=delete
+//
+// Storage (Netlify Blobs, store `calibrating-hub`): user/<id> · sess/<id> · emails {sha256(address): id} · files/<id>
+// {list} · raw/<id>/<sha256 of the file> (gzip) · sent/<id> {savvy: {<sha>: {fileId, status, at, why}}} · signin-limits · req/<rid>
+import { blobs, json, sha, rnd, gzip, gunzip, seal, unseal, sendEmail, emailReady, logHead, savvyAircraft, savvySend, savvyStatus, SAVVY_FINAL } from '../lib/hub-core.mjs';
+
+const norm = e => String(e || '').trim().toLowerCase();
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/;
+const ID_RE = /^[a-z0-9]{16}$/;
+const otp6 = () => { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 1e6).padStart(6, '0'); };
+const SIGNIN_MIN = 30, SIGNIN_TRIES = 5, SIGNIN_GAP_S = 60, SIGNIN_DAY = 40;
+const MAX_RAW = 60 * 1024 * 1024;       // a long G1000 log is ~10 MB; the page sends it gzipped (~1–2 MB)
+const PUSH_PER_CALL = 5;
+
+async function newSession(B, id) {
+  const tok = rnd(32);
+  const s = (await B.get('sess/' + id)) || { h: [] };
+  s.h = [{ h: await sha(tok), at: new Date().toISOString() }, ...(s.h || [])].slice(0, 20);
+  await B.set('sess/' + id, s);
+  return `${id}.${tok}`;
+}
+async function fromSession(B, req) {
+  const m = /^([a-z0-9]{16})\.([a-z0-9]{32})$/.exec(String(req.headers.get('x-session') || ''));
+  if (!m) return null;
+  const s = await B.get('sess/' + m[1]);
+  const h = await sha(m[2]);
+  if (!s || !(s.h || []).some(x => x.h === h)) return null;
+  const u = await B.get('user/' + m[1]);
+  return u ? { u, id: m[1], h } : null;
+}
+
+const pubUser = (u, extra = {}) => ({
+  email: u.email, created: u.created,
+  savvy: u.savvy ? { set: !!u.savvy.box, aircraftId: u.savvy.aircraftId || null, tail: u.savvy.tail || '', aircraft: u.savvy.aircraft || [] } : { set: false },
+  ...extra,
+});
+const fileRow = (f, sent) => {
+  const s = (sent.savvy || {})[f.h];
+  return { name: f.name, size: f.size, kind: f.kind, sysId: f.sysId, airframe: f.airframe, startUtc: f.startUtc, at: f.at,
+    savvy: s ? { status: s.status || (s.ok === false ? 'not sent' : 'sent'), why: s.why || '', at: s.at } : null };
+};
+
+async function sendToSavvy(B, u, id, f, bytes, sent) {
+  const token = await unseal(u.savvy.box);
+  const r = await savvySend(token, u.savvy.aircraftId, f.name, bytes).catch(e => ({ ok: false, why: String(e.message || e) }));
+  sent.savvy = sent.savvy || {};
+  sent.savvy[f.h] = r.ok ? { fileId: r.fileId, status: r.status, at: new Date().toISOString() }
+    : { ok: false, status: 'not sent', why: r.why, fileId: r.fileId || null, at: new Date().toISOString() };
+  return sent.savvy[f.h];
+}
+
+export default async (req, context) => {
+  const url = new URL(req.url);
+  const op = url.searchParams.get('op') || '';
+  const B = blobs(context);
+  if (!B.ok) return json(503, { error: 'Storage unavailable' });
+  const appUrl = `${url.origin}/hub/`;   // the preview's own address on a branch deploy
+
+  try {
+    // ---- sign-in ----
+    if (op === 'signin' && req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      const raw = String(body.email || '').trim(), e = norm(raw);
+      if (!EMAIL_RE.test(e)) return json(400, { error: 'That isn\'t an email address.' });
+      if (!emailReady()) return json(503, { error: 'Email sending is not set up on this site yet.' });
+      const eh = await sha(e), day = new Date().toISOString().slice(0, 10);
+      const rl = (await B.get('signin-limits')) || {};
+      if (rl.day !== day) { rl.day = day; rl.n = 0; rl.last = {}; }
+      if (rl.last[eh] && Date.now() - rl.last[eh] < SIGNIN_GAP_S * 1e3) return json(429, { error: 'We just sent one. Check your inbox (and spam), or wait a minute to send another.' });
+      if (rl.n >= SIGNIN_DAY) return json(429, { error: 'Too many sign-in emails today. Try again tomorrow.' });
+      rl.last[eh] = Date.now(); rl.n++;
+      await B.set('signin-limits', rl);
+      const index = (await B.get('emails')) || {};
+      let u = index[eh] ? await B.get('user/' + index[eh]) : null;
+      if (!u) {
+        u = { id: rnd(16), email: raw, created: new Date().toISOString() };
+        index[eh] = u.id;
+        await B.set('emails', index);
+      }
+      const code = otp6(), lt = rnd(24), rid = rnd(32);
+      if (u.signin && u.signin.rid) await B.del('req/' + u.signin.rid).catch(() => {});
+      u.signin = { oh: await sha(code), lh: await sha(lt), exp: Date.now() + SIGNIN_MIN * 60e3, tries: 0, rid };
+      await B.set('req/' + rid, { id: u.id, exp: u.signin.exp, ok: false });
+      await B.set('user/' + u.id, u);
+      const link = `${appUrl}#s=${u.id}.${lt}`;
+      const r = await sendEmail(u.email, `Sign in to the Flight Log Hub (code ${code})`,
+        `Tap to sign in:\n${link}\n\nThe page where you asked signs itself in, whichever browser this link opens in. The link works for ${SIGNIN_MIN} minutes.\n\nOr type this code on that page: ${code}\n\nIf you didn't ask for this, ignore this email; nothing changes.\n\n--\nFlight Log Hub · Calibrating your Plan to Actual Flight Data (GeezerGeek Pilot)`);
+      if (!r.ok) return json(502, { error: 'The email didn\'t go out: ' + (r.why || 'HTTP ' + r.status) });
+      return json(200, { ok: true, minutes: SIGNIN_MIN, rid });
+    }
+
+    if (op === 'verify' && req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      let u = null;
+      if (body.email != null) {
+        const index = (await B.get('emails')) || {};
+        const id = index[await sha(norm(body.email))];
+        u = id ? await B.get('user/' + id) : null;
+        const s = u && u.signin;
+        if (!s || Date.now() > s.exp || s.tries >= SIGNIN_TRIES) return json(400, { error: 'That code has expired. Send a new one.' });
+        if (s.oh !== await sha(String(body.otp || '').replace(/\D/g, ''))) {
+          s.tries++; await B.set('user/' + u.id, u);
+          return json(400, { error: s.tries >= SIGNIN_TRIES ? 'Too many wrong codes. Send a new one.' : 'That code isn\'t right. Check the newest email.' });
+        }
+      } else {
+        const id = String(body.id || '');
+        u = ID_RE.test(id) ? await B.get('user/' + id) : null;
+        if (!(u && body.lt && u.signin && Date.now() <= u.signin.exp && u.signin.lh === await sha(String(body.lt))))
+          return json(400, { error: 'That link has expired or was replaced by a newer one. Enter your email to get a new one.' });
+      }
+      if (u.signin && u.signin.rid) {
+        const rq = await B.get('req/' + u.signin.rid);
+        if (rq) await B.set('req/' + u.signin.rid, { ...rq, ok: true });
+      }
+      delete u.signin;
+      await B.set('user/' + u.id, u);
+      return json(200, pubUser(u, { session: await newSession(B, u.id) }));
+    }
+
+    if (op === 'waiting' && req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      const rid = String(body.rid || '');
+      if (!/^[a-z0-9]{32}$/.test(rid)) return json(400, { error: 'Bad request' });
+      const rq = await B.get('req/' + rid);
+      if (!rq || Date.now() > rq.exp) return json(410, { error: 'That sign-in request has expired. Send a new code.' });
+      if (!rq.ok) return json(200, { waiting: true });
+      await B.del('req/' + rid);
+      const u = await B.get('user/' + rq.id);
+      if (!u) return json(410, { error: 'Account not found' });
+      return json(200, pubUser(u, { session: await newSession(B, u.id) }));
+    }
+
+    // ---- everything below needs a session ----
+    const S = await fromSession(B, req);
+    if (!S) return json(401, { error: 'Signed out. Enter your email to sign in.' });
+    const { u, id } = S;
+
+    if (op === 'me') {
+      const files = (await B.get('files/' + id)) || { list: [] };
+      const sent = (await B.get('sent/' + id)) || {};
+      const savvyHas = Object.values(sent.savvy || {}).filter(s => s.ok !== false).length;
+      return json(200, pubUser(u, { stored: files.list.length, savvyHas }));
+    }
+
+    if (op === 'savvy' && req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      if (body.clear) { delete u.savvy; await B.set('user/' + id, u); return json(200, pubUser(u)); }
+      if (body.token != null) {
+        const token = String(body.token).trim();
+        if (!/^[A-Za-z0-9-]{16,80}$/.test(token)) return json(400, { error: 'That doesn\'t look like a Savvy token (Account → 3rd Party Apps in Savvy).' });
+        const r = await savvyAircraft(token);
+        if (!r.ok) return json(400, { error: r.why });
+        u.savvy = { box: await seal(token), aircraft: r.aircraft, aircraftId: r.aircraft.length === 1 ? r.aircraft[0].id : null, tail: r.aircraft.length === 1 ? r.aircraft[0].tail : '' };
+        await B.set('user/' + id, u);
+        return json(200, pubUser(u));
+      }
+      if (body.aircraftId != null) {
+        const a = ((u.savvy && u.savvy.aircraft) || []).find(x => String(x.id) === String(body.aircraftId));
+        if (!a) return json(400, { error: 'That aircraft isn\'t on the Savvy account.' });
+        u.savvy.aircraftId = a.id; u.savvy.tail = a.tail;
+        await B.set('user/' + id, u);
+        return json(200, pubUser(u));
+      }
+      return json(400, { error: 'Nothing to change' });
+    }
+
+    if (op === 'upload' && req.method === 'POST') {
+      const name = String(url.searchParams.get('name') || '').split(/[\\/]/).pop().replace(/[^\w.\- ]/g, '_').slice(0, 120);
+      if (!name) return json(400, { error: 'No file name' });
+      let body = new Uint8Array(await req.arrayBuffer());
+      const wasGz = req.headers.get('x-gzip') === '1';
+      const rawBytes = wasGz ? await gunzip(body) : body;
+      if (rawBytes.length > MAX_RAW) return json(413, { error: 'That file is too big for a flight log.' });
+      const head = logHead(new TextDecoder().decode(rawBytes.subarray(0, 200000)));
+      if (!head) return json(200, { result: 'skipped', name, why: 'Not a G1000, GTN or Avidyne data log.' });
+      const h = await sha(rawBytes);
+      const files = (await B.get('files/' + id)) || { list: [] };
+      const sameContent = files.list.find(f => f.h === h);
+      if (sameContent) return json(200, { result: sameContent.name === name ? 'stored' : 'renamed', name, storedAs: sameContent.name });
+      const sameFlight = head.logKey && files.list.find(f => f.logKey === head.logKey && f.name !== name);
+      if (sameFlight) return json(200, { result: 'renamed', name, storedAs: sameFlight.name });
+      // Same name, new content (a longer copy of the same log): the newer file replaces the record (§3f: a re-read updates).
+      const prev = files.list.findIndex(f => f.name === name);
+      await B.setBytes(`raw/${id}/${h}`, wasGz ? body : await gzip(rawBytes));
+      body = null;
+      const f = { h, name, size: rawBytes.length, kind: head.kind, sysId: head.sysId, airframe: head.airframe, startUtc: head.startUtc, logKey: head.logKey, at: new Date().toISOString() };
+      if (prev >= 0) files.list.splice(prev, 1);
+      files.list.push(f);
+      await B.set('files/' + id, files);
+      let savvy = null;
+      if (u.savvy && u.savvy.box && u.savvy.aircraftId) {
+        const sent = (await B.get('sent/' + id)) || {};
+        savvy = await sendToSavvy(B, u, id, f, rawBytes, sent);
+        await B.set('sent/' + id, sent);
+      }
+      return json(200, { result: prev >= 0 ? 'updated' : 'added', name, startUtc: head.startUtc, kind: head.kind, savvy });
+    }
+
+    if (op === 'files') {
+      const files = (await B.get('files/' + id)) || { list: [] };
+      const sent = (await B.get('sent/' + id)) || {};
+      // re-check up to 12 logs Savvy is still parsing, the longest-unchecked first, so a big batch is worked through
+      // in turn rather than the same few being asked about each time
+      if (u.savvy && u.savvy.box) {
+        const pend = Object.entries(sent.savvy || {}).filter(([, s]) => s.fileId && s.ok !== false && !SAVVY_FINAL.has(s.status))
+          .sort((a, b) => String(a[1].checked || a[1].at).localeCompare(String(b[1].checked || b[1].at))).slice(0, 12);
+        if (pend.length) {
+          const token = await unseal(u.savvy.box);
+          const now = new Date().toISOString();
+          await Promise.all(pend.map(async ([, s]) => {
+            const st = await savvyStatus(token, s.fileId).catch(() => null);
+            if (st) s.status = st;
+            s.checked = now;
+          }));
+          await B.set('sent/' + id, sent);
+        }
+      }
+      const rows = files.list.slice().sort((a, b) => (b.startUtc || b.at).localeCompare(a.startUtc || a.at)).slice(0, 300).map(f => fileRow(f, sent));
+      const notSent = files.list.filter(f => { const s = (sent.savvy || {})[f.h]; return !s || s.ok === false; }).length;
+      return json(200, { files: rows, total: files.list.length, savvyNotSent: u.savvy && u.savvy.aircraftId ? notSent : null });
+    }
+
+    if (op === 'push' && req.method === 'POST') {
+      if (!(u.savvy && u.savvy.box && u.savvy.aircraftId)) return json(400, { error: 'Add your Savvy token and aircraft first.' });
+      const files = (await B.get('files/' + id)) || { list: [] };
+      const sent = (await B.get('sent/' + id)) || {};
+      const todo = files.list.filter(f => { const s = (sent.savvy || {})[f.h]; return !s || s.ok === false; });
+      const done = [];
+      for (const f of todo.slice(0, PUSH_PER_CALL)) {
+        const gz = await B.getBytes(`raw/${id}/${f.h}`);
+        if (!gz) continue;
+        const r = await sendToSavvy(B, u, id, f, await gunzip(gz), sent);
+        done.push({ name: f.name, savvy: r });
+        await B.set('sent/' + id, sent);
+      }
+      return json(200, { sent: done, remaining: Math.max(0, todo.length - done.length) });
+    }
+
+    if (op === 'signout' && req.method === 'POST') {
+      const s = (await B.get('sess/' + id)) || { h: [] };
+      s.h = (s.h || []).filter(x => x.h !== S.h);
+      await B.set('sess/' + id, s);
+      return json(200, { ok: true });
+    }
+
+    if (op === 'delete' && req.method === 'POST') {
+      const files = (await B.get('files/' + id)) || { list: [] };
+      for (const f of files.list) await B.del(`raw/${id}/${f.h}`).catch(() => {});
+      for (const k of ['files/', 'sent/', 'sess/', 'user/']) await B.del(k + id);
+      const index = (await B.get('emails')) || {};
+      delete index[await sha(norm(u.email))];
+      await B.set('emails', index);
+      return json(200, { ok: true });
+    }
+
+    return json(400, { error: 'Unknown request' });
+  } catch (e) {
+    return json(500, { error: String(e && e.message || e) });
+  }
+};
