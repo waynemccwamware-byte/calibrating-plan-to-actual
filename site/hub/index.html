@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Flight Log Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg-deep:#10141a; --bg-panel:#1b222c; --bezel:#2a323f; --bezel-hi:#3a4454;
+  --amber:#f5a623; --amber-dim:#7a5a1e; --amber-glow:rgba(245,166,35,0.35);
+  --text-primary:#e7e4dc; --text-muted:#8b93a1; --teal:#3fa7a0; --focus:#f5a623; --alert:#e0705f;
+  /* app-specific */
+  --ok:#5fbf7f;
+}
+:root{ box-sizing:border-box; padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px); }
+*,*::before,*::after{ box-sizing:inherit; }
+html{ background:var(--bg-deep); overscroll-behavior:none; color-scheme:dark; }
+body{ margin:0; min-height:100vh; overscroll-behavior:none; background:radial-gradient(ellipse at 50% 0%, #171d26 0%, var(--bg-deep) 60%);
+  font-family:'IBM Plex Sans', sans-serif; color:var(--text-primary); padding:14px 12px 40px; }
+.mono{ font-family:'IBM Plex Mono', monospace; }
+.rig{ width:100%; max-width:1100px; margin:0 auto; }
+.title-row{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:2px; padding:0 4px; gap:10px; }
+.title-row h1{ font-size:19px; font-weight:600; margin:0; letter-spacing:0.01em; }
+.title-row .ver{ font-size:11px; color:var(--text-muted); white-space:nowrap; }
+.purpose-line{ font-size:12.5px; color:var(--teal); margin:4px 4px 10px; line-height:1.5; }
+.purpose-label{ color:var(--text-primary); }
+.back{ font-size:12.5px; margin:0 4px 6px; }
+a{ color:var(--amber); }
+.btn{ font:500 13px 'IBM Plex Sans', sans-serif; padding:9px 14px; border-radius:6px; border:1px solid var(--bezel-hi); background:transparent; color:var(--text-muted); cursor:pointer; transition:color .15s ease, border-color .15s ease; }
+.btn:hover{ color:var(--amber); border-color:var(--amber); }
+.btn:focus-visible{ outline:2px solid var(--amber); outline-offset:2px; }
+.btn.primary{ color:var(--amber); border-color:var(--amber-dim); background:rgba(245,166,35,0.08); }
+.btn:disabled{ opacity:.5; cursor:default; }
+.btn.danger:hover{ color:var(--alert); border-color:var(--alert); }
+input[type=email], input[type=text], input[type=password], select{
+  font:400 14px 'IBM Plex Sans', sans-serif; color:var(--text-primary); background:var(--bg-deep); border:1px solid var(--bezel-hi);
+  border-radius:6px; padding:9px 10px; min-width:0; }
+input:focus, select:focus{ outline:2px solid var(--amber); outline-offset:1px; }
+.row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:6px 0; }
+.row input[type=email], .row input[type=password]{ flex:1 1 240px; }
+.status{ font-size:13px; margin:6px 0 0; line-height:1.5; }
+.status.ok{ color:var(--teal); } .status.err{ color:var(--alert); }
+.lbl{ font-size:11.5px; color:var(--text-muted); }
+.fine{ font-size:11.5px; color:var(--text-muted); line-height:1.5; margin:8px 4px 0; }
+table{ width:100%; border-collapse:collapse; font-size:13px; }
+th{ text-align:left; font-weight:500; font-size:11.5px; color:var(--text-muted); padding:4px 6px; border-bottom:1px solid var(--bezel-hi); }
+td{ padding:5px 6px; border-bottom:1px solid var(--bezel); vertical-align:top; }
+td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--text-muted); word-break:break-all; }
+.st-ok{ color:var(--ok); } .st-wait{ color:var(--amber); } .st-bad{ color:var(--alert); } .st-none{ color:var(--text-muted); }
+.drop{ border:1px dashed var(--bezel-hi); border-radius:8px; padding:14px; text-align:center; color:var(--text-muted); font-size:13px; }
+.drop.over{ border-color:var(--amber); color:var(--amber); }
+[hidden]{ display:none !important; }
+
+/* ==== §3d Step cards: App Conventions, 01-Dec-2026. Keep last in this style block. ==== */
+@media screen{
+  body{ padding-top:6px; }
+  .purpose-line{ margin-bottom:8px; }
+  .panel{ display:flex; flex-direction:column; gap:8px; }
+  .step{ display:block; position:relative; padding:10px 12px; background:var(--bg-panel);
+    border:1px solid var(--bezel-hi); border-radius:10px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.03), 0 6px 18px rgba(0,0,0,0.25); }
+  .step-num{ flex:none; width:22px; height:22px; margin:0; padding:0; background:none; display:inline-flex; align-items:center; justify-content:center;
+    font:500 11px 'IBM Plex Mono', monospace; color:var(--amber); border:1px solid var(--amber-dim); border-radius:50%; }
+  .step-head{ display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; margin-bottom:4px; }
+  .step-head h2{ margin:0; font-size:15px; font-weight:600; }
+  .step-sub{ font-size:11.5px; font-weight:400; color:var(--text-muted); }
+  p.hint{ font-size:12px; color:var(--text-muted); margin:2px 0 6px; line-height:1.5; }
+}
+@media screen and (max-width:560px){
+  body{ padding-top:20px; }
+  .step{ padding:8px 10px; }
+  .hide-phone{ display:none; }
+}
+/* ==== end §3d ==== */
+</style>
+</head>
+<body>
+<div class="rig">
+  <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
+  <div class="title-row">
+    <h1>Flight Log Hub</h1>
+    <span class="ver mono">v0.1 preview</span>
+  </div>
+  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation. FlySto and Calibrating come next.</p>
+
+  <div class="panel">
+    <!-- signed out -->
+    <section class="step" id="signedOut" hidden>
+      <div class="step-head"><div class="step-num">1</div><h2>Sign in</h2><span class="step-sub">your account is your email address</span></div>
+      <p class="hint">We email you a link and a 6-digit code. Tap the link (in any browser) or type the code here.</p>
+      <div class="row">
+        <input type="email" id="email" autocomplete="email" placeholder="you@example.com" aria-label="Email address">
+        <button class="btn primary" id="sendBtn">Email me a sign-in link</button>
+      </div>
+      <div id="codeRow" hidden>
+        <div class="row">
+          <input type="text" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6-digit code" aria-label="Sign-in code" style="width:9em">
+          <button class="btn primary" id="otpBtn">Sign in</button>
+        </div>
+      </div>
+      <p class="status" id="signinMsg"></p>
+    </section>
+
+    <!-- signed in -->
+    <section class="step" id="acct" hidden>
+      <div class="step-head"><div class="step-num">1</div><h2>Account</h2><span class="step-sub" id="acctSub"></span></div>
+      <div class="row">
+        <span id="acctEmail"></span>
+        <span style="flex:1"></span>
+        <button class="btn" id="signoutBtn">Sign out</button>
+        <button class="btn danger" id="deleteBtn">Delete account and stored logs</button>
+      </div>
+    </section>
+
+    <section class="step" id="savvyCard" hidden>
+      <div class="step-head"><div class="step-num">2</div><h2>SavvyAviation</h2><span class="step-sub" id="savvySub"></span></div>
+      <div id="savvyNew">
+        <p class="hint">In Savvy: Account → 3rd Party Apps → type a name (e.g. Calibrating) → Save, then copy the token here. It is checked with Savvy and kept encrypted on the server; it is never shown again.</p>
+        <div class="row">
+          <input type="password" id="savvyToken" autocomplete="off" spellcheck="false" placeholder="Savvy token" aria-label="Savvy token">
+          <button class="btn primary" id="savvySave">Check and keep</button>
+        </div>
+      </div>
+      <div id="savvySet" hidden>
+        <div class="row">
+          <span class="lbl">Send to</span>
+          <select id="savvyPlane" aria-label="Savvy aircraft"></select>
+          <span style="flex:1"></span>
+          <button class="btn" id="savvyRemove">Remove token</button>
+        </div>
+        <div class="row" id="pushRow" hidden>
+          <button class="btn primary" id="pushBtn">Send stored logs to Savvy</button>
+          <span class="lbl" id="pushNote"></span>
+        </div>
+      </div>
+      <p class="status" id="savvyMsg"></p>
+    </section>
+
+    <section class="step" id="addCard" hidden>
+      <div class="step-head"><div class="step-num">3</div><h2>Add logs</h2><span class="step-sub">.csv from the card's data_log folder; repeats are skipped</span></div>
+      <p class="hint">Pick all the files in the SD card's <span class="mono">data_log</span> folder (on iPhone: Files → the card → data_log → Select → Select All). Logs already in the hub are skipped, so picking the whole folder each time is fine.</p>
+      <div class="drop" id="drop">
+        <input type="file" id="pick" multiple accept=".csv,.log,text/csv" hidden>
+        <button class="btn primary" id="pickBtn">Choose logs</button>
+        <span class="hide-phone"> or drop them here</span>
+      </div>
+      <p class="status" id="addMsg"></p>
+    </section>
+
+    <section class="step" id="listCard" hidden>
+      <div class="step-head"><div class="step-num">4</div><h2>Stored logs</h2><span class="step-sub" id="listSub"></span>
+        <span style="flex:1"></span><button class="btn" id="refreshBtn">Refresh</button></div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Log start (UTC)</th><th>Type</th><th>Savvy</th><th class="hide-phone">File</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <p class="fine">Preview build (05-Dec-2026): footer, ‹ All Apps › row and the Mac / iPhone Shortcuts come before this ships. The raw logs are stored for your account only and deleted with it.</p>
+</div>
+
+<script>
+(function(){
+  const API = '/.netlify/functions/hub';
+  const SKEY = 'cpa-hub-session';
+  const $ = id => document.getElementById(id);
+  let session = ''; try { session = localStorage.getItem(SKEY) || ''; } catch (e) {}
+  let rid = '', waitTimer = null, pollTimer = null, me = null;
+
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const fmtUtc = iso => { if (!iso) return '—'; const d = iso.slice(0, 10).split('-'); return `${d[2]}-${MON[+d[1] - 1]}-${d[0]} ${iso.slice(11, 16)}Z`; };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const msg = (el, text, kind) => { const e = $(el); e.textContent = text || ''; e.className = 'status' + (kind ? ' ' + kind : ''); };
+
+  async function call(op, opts = {}){
+    const headers = { ...(opts.headers || {}) };
+    if (session) headers['X-Session'] = session;
+    let body = opts.body;
+    if (opts.json !== undefined){ headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.json); }
+    const r = await fetch(API + '?op=' + op + (opts.qs || ''), { method: opts.method || (body ? 'POST' : 'GET'), headers, body });
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (r.status === 401 && op !== 'signin'){ setSession(''); show(); }
+    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    return j;
+  }
+  function setSession(s){ session = s; try { s ? localStorage.setItem(SKEY, s) : localStorage.removeItem(SKEY); } catch (e) {} }
+
+  // ---- signed out / in ----
+  function show(){
+    const inn = !!session;
+    $('signedOut').hidden = inn;
+    ['acct', 'savvyCard', 'addCard', 'listCard'].forEach(id => $(id).hidden = !inn);
+    if (inn) refreshAll();
+  }
+  async function refreshAll(){
+    try { me = await call('me'); } catch (e) { return; }
+    $('acctEmail').textContent = me.email;
+    $('acctSub').textContent = me.stored + ' log' + (me.stored === 1 ? '' : 's') + ' stored';
+    paintSavvy();
+    loadFiles();
+  }
+
+  $('sendBtn').onclick = async () => {
+    const email = $('email').value.trim();
+    if (!email) { msg('signinMsg', 'Enter your email address.', 'err'); return; }
+    $('sendBtn').disabled = true;
+    try {
+      const j = await call('signin', { json: { email } });
+      rid = j.rid; $('codeRow').hidden = false; $('otp').focus();
+      msg('signinMsg', 'Sent. Tap the link in the email, or type the code. This page signs itself in either way.', 'ok');
+      clearInterval(waitTimer); waitTimer = setInterval(waitCheck, 3000);
+    } catch (e) { msg('signinMsg', e.message, 'err'); }
+    $('sendBtn').disabled = false;
+  };
+  async function waitCheck(){
+    if (!rid || session) { clearInterval(waitTimer); return; }
+    try { const j = await call('waiting', { json: { rid } }); if (j.session){ clearInterval(waitTimer); setSession(j.session); show(); } }
+    catch (e) { clearInterval(waitTimer); msg('signinMsg', e.message, 'err'); }
+  }
+  $('otpBtn').onclick = async () => {
+    try { const j = await call('verify', { json: { email: $('email').value.trim(), otp: $('otp').value } }); clearInterval(waitTimer); setSession(j.session); show(); }
+    catch (e) { msg('signinMsg', e.message, 'err'); }
+  };
+  $('otp').addEventListener('keydown', e => { if (e.key === 'Enter') $('otpBtn').click(); });
+  $('email').addEventListener('keydown', e => { if (e.key === 'Enter') $('sendBtn').click(); });
+
+  $('signoutBtn').onclick = async () => { try { await call('signout', { method: 'POST' }); } catch (e) {} setSession(''); show(); };
+  $('deleteBtn').onclick = async () => {
+    const t = prompt('This deletes your account and every stored log in the hub (Savvy keeps what it already has). Type DELETE to go ahead.');
+    if (t !== 'DELETE') return;
+    try { await call('delete', { method: 'POST' }); } catch (e) {}
+    setSession(''); show();
+  };
+
+  // ---- Savvy ----
+  function paintSavvy(){
+    const s = me && me.savvy || {};
+    $('savvyNew').hidden = !!s.set; $('savvySet').hidden = !s.set;
+    $('savvySub').textContent = s.set ? (s.tail ? 'connected, sending to ' + s.tail : 'connected; pick the aircraft') : 'not connected';
+    if (s.set){
+      const sel = $('savvyPlane');
+      sel.innerHTML = (s.aircraftId ? '' : '<option value="">Pick an aircraft</option>') + (s.aircraft || []).map(a => `<option value="${esc(a.id)}"${String(a.id) === String(s.aircraftId) ? ' selected' : ''}>${esc(a.tail)}</option>`).join('');
+    }
+  }
+  $('savvySave').onclick = async () => {
+    const token = $('savvyToken').value.trim();
+    if (!token) return;
+    $('savvySave').disabled = true; msg('savvyMsg', 'Checking with Savvy…');
+    try {
+      const u = await call('savvy', { json: { token } });
+      me.savvy = u.savvy; $('savvyToken').value = ''; paintSavvy();
+      msg('savvyMsg', 'Savvy accepted the token' + (u.savvy.tail ? '; logs go to ' + u.savvy.tail + '.' : '. Pick the aircraft.'), 'ok');
+      loadFiles();
+    } catch (e) { msg('savvyMsg', e.message, 'err'); }
+    $('savvySave').disabled = false;
+  };
+  $('savvyToken').addEventListener('keydown', e => { if (e.key === 'Enter') $('savvySave').click(); });
+  $('savvyPlane').onchange = async () => {
+    if (!$('savvyPlane').value) return;
+    try { const u = await call('savvy', { json: { aircraftId: $('savvyPlane').value } }); me.savvy = u.savvy; paintSavvy(); msg('savvyMsg', 'Logs go to ' + u.savvy.tail + '.', 'ok'); loadFiles(); }
+    catch (e) { msg('savvyMsg', e.message, 'err'); }
+  };
+  $('savvyRemove').onclick = async () => {
+    if (!confirm('Remove the Savvy token from the hub? New logs will be stored but not sent to Savvy.')) return;
+    try { const u = await call('savvy', { json: { clear: true } }); me.savvy = u.savvy; paintSavvy(); msg('savvyMsg', 'Token removed. You can also delete it in Savvy under 3rd Party Apps.', 'ok'); }
+    catch (e) { msg('savvyMsg', e.message, 'err'); }
+  };
+  $('pushBtn').onclick = async () => {
+    $('pushBtn').disabled = true;
+    let n = 0;
+    try {
+      for (let i = 0; i < 100; i++){
+        const j = await call('push', { method: 'POST' });
+        n += j.sent.length;
+        msg('savvyMsg', 'Sent ' + n + ' to Savvy' + (j.remaining ? ', ' + j.remaining + ' to go…' : '.'), 'ok');
+        if (!j.remaining || !j.sent.length) break;
+      }
+    } catch (e) { msg('savvyMsg', e.message, 'err'); }
+    $('pushBtn').disabled = false; loadFiles();
+  };
+
+  // ---- add logs ----
+  async function gz(buf){
+    if (typeof CompressionStream === 'undefined') return null;
+    const s = new Blob([buf]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  async function addFiles(list){
+    const files = [...list].filter(f => /\.(csv|log)$/i.test(f.name));
+    if (!files.length){ msg('addMsg', 'No .csv or .log files in that pick.', 'err'); return; }
+    const c = { added: 0, updated: 0, stored: 0, renamed: 0, skipped: 0, failed: 0, savvy: 0, savvyFail: 0 };
+    const fails = [];
+    for (let i = 0; i < files.length; i++){
+      const f = files[i];
+      msg('addMsg', `Reading ${i + 1} of ${files.length}: ${f.name}`);
+      try {
+        const buf = await f.arrayBuffer();
+        const z = await gz(buf);
+        const j = await call('upload', { method: 'POST', qs: '&name=' + encodeURIComponent(f.name), body: z || buf, headers: z ? { 'X-Gzip': '1' } : {} });
+        c[j.result] = (c[j.result] || 0) + 1;
+        if (j.savvy) j.savvy.ok === false ? (c.savvyFail++, fails.push(f.name + ': ' + j.savvy.why)) : c.savvy++;
+      } catch (e) { c.failed++; fails.push(f.name + ': ' + e.message); }
+    }
+    const parts = [];
+    if (c.added + c.updated) parts.push((c.added + c.updated) + ' log' + (c.added + c.updated === 1 ? '' : 's') + ' added');
+    if (c.stored) parts.push(c.stored + ' already stored');
+    if (c.renamed) parts.push(c.renamed + ' already stored under another file name');
+    if (c.skipped) parts.push(c.skipped + ' not data logs (skipped)');
+    if (c.failed) parts.push(c.failed + ' failed');
+    let t = (parts.join(', ') || 'Nothing new') + '.';
+    if (c.savvy || c.savvyFail) t += ' Savvy: ' + c.savvy + ' sent' + (c.savvyFail ? ', ' + c.savvyFail + ' not sent' : '') + '.';
+    if (fails.length) t += ' ' + fails.slice(0, 3).join(' · ');
+    msg('addMsg', t, c.failed || c.savvyFail ? 'err' : 'ok');
+    refreshAll();
+  }
+  $('pickBtn').onclick = () => $('pick').click();
+  $('pick').onchange = () => { addFiles($('pick').files); $('pick').value = ''; };
+  const drop = $('drop');
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
+
+  // ---- stored logs ----
+  const SAVVY_LABEL = {
+    parsing: ['Savvy is reading it', 'st-wait'], init: ['Waiting for Savvy', 'st-wait'], waiting_for_file_upload: ['Waiting for Savvy', 'st-wait'], compute_hash_digest: ['Savvy is reading it', 'st-wait'],
+    success: ['In Savvy', 'st-ok'], duplication: ['Savvy already had it', 'st-ok'], flight_duplication: ['In Savvy (some flights were already there)', 'st-ok'],
+    partial: ['Partly accepted', 'st-wait'], failure: ["Savvy couldn't read it", 'st-bad'], timeout: ['Savvy timed out', 'st-bad'],
+    file_not_found: ['Upload lost; send again', 'st-bad'], unable_to_compute_hash: ["Savvy couldn't read it", 'st-bad'], sent: ['Sent', 'st-wait'],
+  };
+  async function loadFiles(){
+    let j; try { j = await call('files'); } catch (e) { return; }
+    $('listSub').textContent = j.total + ' in all' + (j.total > j.files.length ? ', newest ' + j.files.length + ' shown' : '');
+    $('rows').innerHTML = j.files.map(f => {
+      let s = ['—', 'st-none'];
+      if (f.savvy) s = f.savvy.status === 'not sent' ? ['Not sent' + (f.savvy.why ? ': ' + f.savvy.why : ''), 'st-bad'] : (SAVVY_LABEL[f.savvy.status] || [f.savvy.status, 'st-wait']);
+      const who = [f.airframe, f.sysId ? 'sys ' + f.sysId : ''].filter(Boolean).join(', ');
+      return `<tr><td class="mono">${esc(fmtUtc(f.startUtc))}</td><td>${esc(f.kind)}${who ? '<div class="lbl">' + esc(who) + '</div>' : ''}</td><td class="${s[1]}">${esc(s[0])}</td><td class="file hide-phone">${esc(f.name)}</td></tr>`;
+    }).join('') || '<tr><td colspan="4" class="lbl">No logs yet.</td></tr>';
+    const ns = j.savvyNotSent;
+    $('pushRow').hidden = !ns;
+    if (ns) $('pushNote').textContent = ns + ' stored log' + (ns === 1 ? '' : 's') + ' not in Savvy yet';
+    clearTimeout(pollTimer);
+    if (j.files.some(f => f.savvy && SAVVY_LABEL[f.savvy.status] && SAVVY_LABEL[f.savvy.status][1] === 'st-wait' && f.savvy.status !== 'partial')) pollTimer = setTimeout(loadFiles, 10000);
+  }
+  $('refreshBtn').onclick = loadFiles;
+
+  // ---- link from the email: #s=<id>.<token> ----
+  (async () => {
+    const m = /#s=([a-z0-9]{16})\.([a-z0-9]{24})/.exec(location.hash);
+    if (m){
+      history.replaceState(null, '', location.pathname + location.search);
+      try { const j = await call('verify', { json: { id: m[1], lt: m[2] } }); setSession(j.session); }
+      catch (e) { $('signedOut').hidden = false; msg('signinMsg', e.message, 'err'); return; }
+    }
+    show();
+  })();
+})();
+</script>
+</body>
+</html>

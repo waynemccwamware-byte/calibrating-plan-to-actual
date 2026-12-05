@@ -13,3 +13,20 @@ One airplane per set of stored flights (v0.9.20): logs from a different tail num
 - Plan files: JSON from Claude with the ForeFlight connector (the app shows the request to copy), or a CSV from the template in the app.
 
 - Avidyne Entegra engine logs (6-s rows, no airspeed): fuel flow vs. DA, plan vs. actual and GAMI spread work; the TAS chart and wind split are left out for them.
+
+## Flight Log Hub (preview, 05-Dec-2026)
+
+`site/hub/` + `netlify/functions/hub.mjs` (+ `netlify/lib/hub-core.mjs`). Unlike the app above, the hub **does** upload logs:
+you sign in by email, drop the SD card's `data_log` files once, and the hub keeps the raw files (your archive), skips
+repeats (App Conventions §3f: same content, then same logger + first time stamp to the minute) and forwards new ones to
+SavvyAviation. Build order (Wayne, 05-Dec-2026): 1 hub + Savvy, 2 FlySto, 3 Calibrating loads from the hub, 4 Mac and
+iPhone Shortcuts.
+
+- Sign-in: Tracking Piston GA Accidents' email pattern (link + 6-digit code, 30 min; the asking page signs itself in).
+- Savvy: File Upload API V2 (github.com/savvyaviation/api-docs, read 05-Dec-2026). The user's Savvy token
+  (Account → 3rd Party Apps) is checked with `get-aircraft`, then kept AES-GCM-sealed with `HUB_KEY`; never returned.
+  Savvy's own `duplication` / `flight_duplication` states are shown as they come back.
+- The page gzips each file before sending (Netlify function bodies max 6 MB); the server keeps it gzipped in Blobs.
+- Env vars (Functions scope, secret): `HUB_KEY` (32 random bytes, base64: `openssl rand -base64 32`), `RESEND_API_KEY`
+  (same Resend key as Tracking; sender hub@alerts.wamware.com, domain already verified). Optional `HUB_FROM`.
+- Storage: Blobs store `calibrating-hub` (see the header of `hub.mjs`).
