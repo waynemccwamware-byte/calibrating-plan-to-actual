@@ -212,17 +212,20 @@ export default async (req, context) => {
     if (op === 'files') {
       const files = (await B.get('files/' + id)) || { list: [] };
       const sent = (await B.get('sent/' + id)) || {};
-      // re-check up to 8 logs Savvy is still parsing
+      // re-check up to 12 logs Savvy is still parsing, the longest-unchecked first, so a big batch is worked through
+      // in turn rather than the same few being asked about each time
       if (u.savvy && u.savvy.box) {
-        const pend = Object.entries(sent.savvy || {}).filter(([, s]) => s.fileId && s.ok !== false && !SAVVY_FINAL.has(s.status)).slice(0, 8);
+        const pend = Object.entries(sent.savvy || {}).filter(([, s]) => s.fileId && s.ok !== false && !SAVVY_FINAL.has(s.status))
+          .sort((a, b) => String(a[1].checked || a[1].at).localeCompare(String(b[1].checked || b[1].at))).slice(0, 12);
         if (pend.length) {
           const token = await unseal(u.savvy.box);
-          let changed = false;
-          for (const [h, s] of pend) {
+          const now = new Date().toISOString();
+          await Promise.all(pend.map(async ([, s]) => {
             const st = await savvyStatus(token, s.fileId).catch(() => null);
-            if (st && st !== s.status) { s.status = st; s.checked = new Date().toISOString(); changed = true; }
-          }
-          if (changed) await B.set('sent/' + id, sent);
+            if (st) s.status = st;
+            s.checked = now;
+          }));
+          await B.set('sent/' + id, sent);
         }
       }
       const rows = files.list.slice().sort((a, b) => (b.startUtc || b.at).localeCompare(a.startUtc || a.at)).slice(0, 300).map(f => fileRow(f, sent));
