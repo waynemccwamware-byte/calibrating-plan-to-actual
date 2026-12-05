@@ -2262,7 +2262,8 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
         throw new Error('no copy in the hub or in Drive');
       };
       const BATCH = 40, failedDl = [];
-      let got = 0;
+      let got = 0, addedN = 0, outN = 0;
+      const startN = FL.filter(f => !f.example).length;
       for (let i = 0; i < todo.length; i += BATCH){
         const part = todo.slice(i, i + BATCH), files = [];
         let next = 0;
@@ -2279,13 +2280,18 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
         const now = new Map(FL.map(f => [f.file, f]));
         const fromHub = files.map(x => now.get(x.name)).filter(r => r && !before.has(r.file) && !r.hub);
         fromHub.forEach(r => { r.hub = true; });
+        addedN += fromHub.length;
         if (fromHub.length) await dbPut(fromHub);
-        part.forEach(f => { if (!now.has(f.name) && files.some(x => x.name === f.name)) skip.add(f.h); });
+        part.forEach(f => { if (!now.has(f.name) && files.some(x => x.name === f.name)) { skip.add(f.h); outN++; } });
         try { localStorage.setItem(HUB_SKIP, JSON.stringify([...skip])); } catch (e) {}
       }
-      const extra = (gone.length ? ' ' + gone.length + ' removed here because they were removed from the hub.' : '') +
-        (failedDl.length ? ' <span style="color:var(--amber)">' + failedDl.length + ' couldn’t be downloaded, e.g. ' + esc(failedDl[0]) + '. Press Load from the hub again to retry.</span>' : '');
-      if (extra) st.innerHTML += '<br>' + extra.trim();
+      // one summary for the whole run (loadFiles' own line describes only the last batch)
+      const total = FL.filter(f => !f.example).length;
+      let h = '<span style="color:var(--teal)">From the hub: ' + got + ' log' + (got === 1 ? '' : 's') + ' downloaded, ' + addedN + ' flight' + (addedN === 1 ? '' : 's') + ' added. ' + total + ' flights stored on this device' + (startN ? ' (' + startN + ' before)' : '') + '.</span>';
+      if (outN) h += '<br><span style="color:var(--text-muted)">' + outN + ' logs left out: ground runs, avionics-only power-ups, fragments under 5 minutes in the air, or flights already stored under another file name. They won’t be downloaded again.</span>';
+      if (gone.length) h += '<br><span style="color:var(--text-muted)">' + gone.length + ' removed here because they were removed from the hub.</span>';
+      if (failedDl.length) h += '<br><span style="color:var(--amber)">' + failedDl.length + ' couldn’t be downloaded, e.g. ' + esc(failedDl[0]) + '. Press Load from the hub again to retry.</span>';
+      st.className = 'loaded'; st.innerHTML = h;
     } catch (e) {
       say('The hub didn’t answer: ' + esc(e.message || String(e)), true);
     } finally { btn.disabled = false; }
