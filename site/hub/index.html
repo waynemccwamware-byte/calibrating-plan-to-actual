@@ -94,7 +94,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.7.4</span>
+    <span class="ver mono">v0.7.5</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
@@ -206,10 +206,12 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
 
     <section class="step" id="addCard" hidden>
       <div class="step-head"><div class="step-num">5</div><h2>Add logs</h2><span class="step-sub">.csv from the card's data_log folder; repeats are skipped</span></div>
-      <p class="hint">Pick all the files in the SD card's <span class="mono">data_log</span> folder (on iPhone: Files → the card → data_log → Select → Select All). Logs already in the hub are skipped, so picking the whole folder each time is fine.</p>
+      <p class="hint">Choose the SD card's <span class="mono">data_log</span> folder (on iPhone: Files → the card → tap <span class="mono">data_log</span> → Open). Choosing the whole card works too: only its <span class="mono">data_log</span> logs are read. Logs already in the hub are skipped, so choose the whole folder each time. Or pick single files (in the picker: Select → Select All).</p>
       <div class="drop" id="drop">
         <input type="file" id="pick" multiple accept=".csv,.log,text/csv" hidden>
-        <button class="btn primary" id="pickBtn">Choose logs</button>
+        <input type="file" id="pickDir" webkitdirectory multiple hidden>
+        <button class="btn primary" id="pickDirBtn">Choose the data_log folder</button>
+        <button class="btn" id="pickBtn">or choose files</button>
         <span class="hide-phone"> or drop them here</span>
       </div>
       <p class="status" id="addMsg"></p>
@@ -225,7 +227,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
   </div>
 
-  <p class="fine">v0.7.4 (06-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
+  <p class="fine">v0.7.5 (06-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
 </div>
 
 <script>
@@ -581,6 +583,14 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     refreshAll();
   }
   $('pickBtn').onclick = () => $('pick').click();
+  // v0.7.5: a whole folder (iPhone Safari 18.4 and later, and desktop browsers); from the whole card, only data_log
+  $('pickDirBtn').onclick = () => $('pickDir').click();
+  $('pickDir').onchange = () => {
+    let list = [...$('pickDir').files];
+    const inLog = list.filter(f => /(^|\/)data_log\//i.test(f.webkitRelativePath || ''));
+    if (inLog.length) list = inLog;
+    addFiles(list); $('pickDir').value = '';
+  };
   $('pick').onchange = () => { addFiles($('pick').files); $('pick').value = ''; };
   const drop = $('drop');
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
