@@ -86,6 +86,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
 .step.foldable.folded .chev{ transform:rotate(-90deg); }
 .step.foldable.folded > .step-head{ margin-bottom:0; }
 .step.foldable.folded > :not(.step-head){ display:none !important; }
+.step.foldable.folded #refreshBtn{ display:none; }
 </style>
 </head>
 <body>
@@ -93,7 +94,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.7.1</span>
+    <span class="ver mono">v0.7.2</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
@@ -216,7 +217,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
 
     <section class="step" id="listCard" hidden>
       <div class="step-head"><div class="step-num">6</div><h2>Stored logs</h2><span class="step-sub" id="listSub"></span>
-        <span style="flex:1"></span><button class="btn" id="refreshBtn">Refresh</button><button class="btn" id="listToggle" aria-expanded="true" aria-controls="listBody">Hide list</button></div>
+        <span style="flex:1"></span><button class="btn" id="refreshBtn">Refresh</button></div>
       <div id="listBody" style="overflow-x:auto"><table>
         <thead><tr><th>Log start (UTC)</th><th>Type</th><th>Savvy</th><th>FlySto</th><th>Drive</th><th class="hide-phone">File</th></tr></thead>
         <tbody id="rows"></tbody>
@@ -224,7 +225,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
   </div>
 
-  <p class="fine">v0.7.1 (05-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
+  <p class="fine">v0.7.2 (05-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
 </div>
 
 <script>
@@ -234,6 +235,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   const $ = id => document.getElementById(id);
   let session = ''; try { session = localStorage.getItem(SKEY) || ''; } catch (e) {}
   let rid = '', waitTimer = null, pollTimer = null, me = null;
+  const LKEY = 'cpa-hub-list-hidden';
 
   const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const fmtUtc = iso => { if (!iso) return '—'; const d = iso.slice(0, 10).split('-'); return `${d[2]}-${MON[+d[1] - 1]}-${d[0]} ${iso.slice(11, 16)}Z`; };
@@ -273,8 +275,9 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
       fold('acct', true); fold('savvyCard', !!(me.savvy && me.savvy.set && me.savvy.tail)); fold('flystoCard', !!(me.flysto && me.flysto.set)); fold('driveCard', !!(me.gdrive && me.gdrive.set)); }
   }
   let foldedOnce = false;
-  function fold(id, on){ $(id).classList.toggle('folded', on); $(id).querySelector('.step-head').setAttribute('aria-expanded', String(!on)); }
-  ['acct', 'savvyCard', 'flystoCard', 'driveCard'].forEach(id => {
+  function fold(id, on){ $(id).classList.toggle('folded', on); $(id).querySelector('.step-head').setAttribute('aria-expanded', String(!on));
+    if (id === 'listCard') try { localStorage.setItem(LKEY, on ? '1' : '0'); } catch (e) {} }
+  ['acct', 'savvyCard', 'flystoCard', 'driveCard', 'listCard'].forEach(id => {
     const sec = $(id), head = sec.querySelector('.step-head');
     sec.classList.add('foldable'); head.setAttribute('role', 'button'); head.tabIndex = 0;
     const ch = document.createElement('span'); ch.className = 'chev'; ch.setAttribute('aria-hidden', 'true'); ch.textContent = '▼'; head.querySelector('.step-num').after(ch);   // as in Mexican Airstrips: arrow beside the number
@@ -614,16 +617,8 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     if (j.files.some(f => f.savvy && SAVVY_LABEL[f.savvy.status] && SAVVY_LABEL[f.savvy.status][1] === 'st-wait' && f.savvy.status !== 'partial')) pollTimer = setTimeout(loadFiles, 10000);
   }
   $('refreshBtn').onclick = loadFiles;
-  // Hide list / Show list, remembered on this device
-  const LKEY = 'cpa-hub-list-hidden';
-  function setList(hidden){
-    $('listBody').hidden = hidden; $('refreshBtn').hidden = hidden;
-    $('listToggle').textContent = hidden ? 'Show list' : 'Hide list';
-    $('listToggle').setAttribute('aria-expanded', String(!hidden));
-    try { localStorage.setItem(LKEY, hidden ? '1' : '0'); } catch (e) {}
-  }
-  $('listToggle').onclick = () => setList(!$('listBody').hidden);
-  try { if (localStorage.getItem(LKEY) !== '0') setList(true); } catch (e) { setList(true); }   // v0.7: closed unless opened before
+  // Stored logs folds like the set-up cards (v0.7.2); closed unless it was left open on this device
+  try { fold('listCard', localStorage.getItem(LKEY) !== '0'); } catch (e) { fold('listCard', true); }
   $('rows').addEventListener('click', async e => {
     const b = e.target.closest('[data-rm]'); if (!b) return;
     const name = b.getAttribute('data-rm');
