@@ -94,7 +94,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.7.2</span>
+    <span class="ver mono">v0.7.3</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
@@ -225,7 +225,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
   </div>
 
-  <p class="fine">v0.7.2 (05-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
+  <p class="fine">v0.7.3 (05-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
 </div>
 
 <script>
@@ -549,11 +549,15 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     if (!files.length){ msg('addMsg', 'No .csv or .log files in that pick.', 'err'); return; }
     const c = { added: 0, updated: 0, stored: 0, renamed: 0, skipped: 0, failed: 0, savvy: 0, savvyFail: 0, fly: 0, flyThere: 0, flyFail: 0, dv: 0, dvFail: 0 };
     const fails = [];
+    // v0.7.3: ask the hub what it has first, so only new logs are uploaded (a full card over cellular stays quick)
+    let known = new Set(); try { known = new Set((await call('known')).h || []); } catch (e) {}
     for (let i = 0; i < files.length; i++){
       const f = files[i];
       msg('addMsg', `Reading ${i + 1} of ${files.length}: ${f.name}`);
       try {
         const buf = await f.arrayBuffer();
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
+        if (known.has(h)) { c.stored++; continue; }
         const z = await gz(buf);
         const j = await call('upload', { method: 'POST', qs: '&name=' + encodeURIComponent(f.name), body: z || buf, headers: z ? { 'X-Gzip': '1' } : {} });
         c[j.result] = (c[j.result] || 0) + 1;
