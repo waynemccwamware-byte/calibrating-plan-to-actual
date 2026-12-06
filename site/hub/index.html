@@ -30,7 +30,8 @@ body{ margin:0; min-height:100vh; overscroll-behavior:none; background:radial-gr
 .purpose-line{ font-size:12.5px; color:var(--teal); margin:4px 4px 10px; line-height:1.5; }
 .purpose-label{ color:var(--text-primary); }
 .back{ font-size:12.5px; margin:0 4px 6px; }
-a{ color:var(--amber); }
+a{ color:var(--teal); text-decoration:none; }
+a:hover{ color:var(--amber); }
 .btn{ font:500 13px 'IBM Plex Sans', sans-serif; padding:9px 14px; border-radius:6px; border:1px solid var(--bezel-hi); background:transparent; color:var(--text-muted); cursor:pointer; transition:color .15s ease, border-color .15s ease; }
 .btn:hover{ color:var(--amber); border-color:var(--amber); }
 .btn:focus-visible{ outline:2px solid var(--amber); outline-offset:2px; }
@@ -79,6 +80,12 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   .hide-phone{ display:none; }
 }
 /* ==== end §3d ==== */
+/* v0.7: set-up cards fold to their heading once connected; tap the heading to open */
+.step.foldable > .step-head{ cursor:pointer; }
+.step.foldable > .step-head::after{ content:'▾'; margin-left:auto; color:var(--text-muted); font-size:12px; }
+.step.foldable.folded > .step-head::after{ content:'▸'; }
+.step.foldable.folded > .step-head{ margin-bottom:0; }
+.step.foldable.folded > :not(.step-head){ display:none !important; }
 </style>
 </head>
 <body>
@@ -86,7 +93,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.6 preview</span>
+    <span class="ver mono">v0.7</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
@@ -217,7 +224,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
   </div>
 
-  <p class="fine">Preview build (05-Dec-2026): footer, ‹ All Apps › row and the Mac / iPhone Shortcuts come before this ships. The raw logs are stored for your account only and deleted with it.</p>
+  <p class="fine">v0.7 (05-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
 </div>
 
 <script>
@@ -261,7 +268,19 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     paintFlysto();
     paintDrive();
     loadFiles();
+    // v0.7: on opening, the set-up cards that are done fold to their heading, so Add logs is what shows
+    if (!foldedOnce){ foldedOnce = true;
+      fold('acct', true); fold('savvyCard', !!(me.savvy && me.savvy.set && me.savvy.tail)); fold('flystoCard', !!(me.flysto && me.flysto.set)); fold('driveCard', !!(me.gdrive && me.gdrive.set)); }
   }
+  let foldedOnce = false;
+  function fold(id, on){ $(id).classList.toggle('folded', on); $(id).querySelector('.step-head').setAttribute('aria-expanded', String(!on)); }
+  ['acct', 'savvyCard', 'flystoCard', 'driveCard'].forEach(id => {
+    const sec = $(id), head = sec.querySelector('.step-head');
+    sec.classList.add('foldable'); head.setAttribute('role', 'button'); head.tabIndex = 0;
+    const flip = () => fold(id, !sec.classList.contains('folded'));
+    head.addEventListener('click', e => { if (!e.target.closest('button, a, input, select')) flip(); });
+    head.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+  });
 
   $('sendBtn').onclick = async () => {
     const email = $('email').value.trim();
@@ -603,7 +622,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     try { localStorage.setItem(LKEY, hidden ? '1' : '0'); } catch (e) {}
   }
   $('listToggle').onclick = () => setList(!$('listBody').hidden);
-  try { if (localStorage.getItem(LKEY) === '1') setList(true); } catch (e) {}
+  try { if (localStorage.getItem(LKEY) !== '0') setList(true); } catch (e) { setList(true); }   // v0.7: closed unless opened before
   $('rows').addEventListener('click', async e => {
     const b = e.target.closest('[data-rm]'); if (!b) return;
     const name = b.getAttribute('data-rm');
