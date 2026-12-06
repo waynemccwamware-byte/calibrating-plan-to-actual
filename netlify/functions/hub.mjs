@@ -82,8 +82,10 @@ async function sendToDrive(u, f, bytes, sent) {
   return sent.gdrive[f.h];
 }
 // FlySto keeps no duplicate check of its own: a log dated on or before the latest flight FlySto had when it was
-// connected (or the newest sent since) counts as already there and is not sent. Two flights on that last day: the
-// second one waits for "Send to FlySto" (better a missed send than a doubled flight).
+// connected counts as already there and is not sent. Two flights on that day: the second one waits for "Send to
+// FlySto" (better a missed send than a doubled flight). Logs the hub sends itself are kept apart by their own send
+// records, so a send no longer moves that date (v0.7.4, 06-Dec-2026: it had, and the second of two new 03-Dec
+// flights was then taken as already there).
 const flystoHas = (u, f) => !!(u.flysto && u.flysto.latestDay && f.startUtc && f.startUtc.slice(0, 10) <= u.flysto.latestDay);
 
 async function sendToFlysto(u, f, bytes, sent) {
@@ -91,7 +93,6 @@ async function sendToFlysto(u, f, bytes, sent) {
   const r = await flystoSend(await unseal(u.flysto.box), f.name, bytes).catch(e => ({ ok: false, why: String(e.message || e) }));
   sent.flysto[f.h] = r.ok ? { status: 'sent', http: r.http, note: r.note || '', at: new Date().toISOString() }
     : { ok: false, status: 'not sent', why: r.why, at: new Date().toISOString() };
-  if (r.ok && f.startUtc && f.startUtc.slice(0, 10) > (u.flysto.latestDay || '')) u.flysto.latestDay = f.startUtc.slice(0, 10);
   return sent.flysto[f.h];
 }
 const markThere = (sent, f) => { sent.flysto = sent.flysto || {}; sent.flysto[f.h] = { status: 'there', at: new Date().toISOString() }; return sent.flysto[f.h]; };
@@ -196,6 +197,25 @@ export default async (req, context) => {
     if (op === 'me') {
       const files = (await B.get('files/' + id)) || { list: [] };
       const sent = (await B.get('sent/' + id)) || {};
+      // v0.7.4 repair, once per account: before v0.7.4 a send moved FlySto's "already there" date to the sent log's
+      // day. Put it back to the newest day the hub marked as already there before any send, and let logs after that
+      // day that were marked already there be sent again ("Send to FlySto").
+      if (u.flysto && u.flysto.box && !u.flysto.v074) {
+        const dayOf = h => { const f = files.list.find(x => x.h === h); return f && f.startUtc ? f.startUtc.slice(0, 10) : ''; };
+        const fs = sent.flysto || {};
+        const sentDays = Object.keys(fs).filter(h => fs[h].status === 'sent').map(dayOf).filter(Boolean).sort();
+        if (sentDays.length && u.flysto.latestDay && u.flysto.latestDay === sentDays[sentDays.length - 1]) {
+          const firstSent = sentDays[0];
+          const there = Object.keys(fs).filter(h => fs[h].status === 'there').map(dayOf).filter(d => d && d < firstSent).sort();
+          const base = there[there.length - 1] || '';
+          if (base) {
+            u.flysto.latestDay = base;
+            for (const h of Object.keys(fs)) if (fs[h].status === 'there' && dayOf(h) > base) delete fs[h];
+            await B.set('sent/' + id, sent);
+          }
+        }
+        u.flysto.v074 = true; await B.set('user/' + id, u);
+      }
       const savvyHas = Object.values(sent.savvy || {}).filter(s => s.ok !== false).length;
       return json(200, pubUser(u, { stored: files.list.length, savvyHas }));
     }
@@ -411,7 +431,7 @@ export default async (req, context) => {
       let flystoLatest = null;
       if (u.flysto && u.flysto.box) {
         const r = await flystoLogs(await unseal(u.flysto.box)).catch(() => null);
-        if (r && r.ok) { u.flysto.latestDay = r.latestDay; u.flysto.count = r.count; await B.set('user/' + id, u); flystoLatest = r.latestDay; }
+        if (r && r.ok) { if (!u.flysto.latestDay || r.latestDay < u.flysto.latestDay) u.flysto.latestDay = r.latestDay; u.flysto.count = r.count; await B.set('user/' + id, u); flystoLatest = u.flysto.latestDay; }
       }
       return json(200, { ok: true, removed: f.name, flystoLatest, driveGone });
     }
