@@ -94,9 +94,9 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.7.5</span>
+    <span class="ver mono">v0.7.6</span>
   </div>
-  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to SavvyAviation and FlySto, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
+  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to <a href="https://apps.savvyaviation.com/flights/" target="_blank" rel="noopener">SavvyAviation ↗</a> and <a href="https://www.flysto.net/logs" target="_blank" rel="noopener">FlySto ↗</a>, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
   <div class="panel">
     <!-- signed out -->
@@ -227,7 +227,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
   </div>
 
-  <p class="fine">v0.7.5 (06-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
+  <p class="fine">v0.7.6 (06-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
 </div>
 
 <script>
@@ -580,6 +580,10 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     if (c.fly || c.flyThere || c.flyFail) t += ' FlySto: ' + c.fly + ' sent' + (c.flyThere ? ', ' + c.flyThere + ' already there' : '') + (c.flyFail ? ', ' + c.flyFail + ' not sent' : '') + '.';
     if (fails.length) t += ' ' + fails.slice(0, 3).join(' · ');
     msg('addMsg', t, c.failed || c.savvyFail || c.flyFail ? 'err' : 'ok');
+    // v0.7.6: the service names in the result open their flight lists
+    $('addMsg').innerHTML = esc($('addMsg').textContent)
+      .replace(' Savvy: ', ' <a href="https://apps.savvyaviation.com/flights/" target="_blank" rel="noopener">Savvy ↗</a>: ')
+      .replace(' FlySto: ', ' <a href="https://www.flysto.net/logs" target="_blank" rel="noopener">FlySto ↗</a>: ');
     refreshAll();
   }
   $('pickBtn').onclick = () => $('pick').click();
