@@ -94,7 +94,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.7.6</span>
+    <span class="ver mono">v0.7.7</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to <a href="https://apps.savvyaviation.com/flights/" target="_blank" rel="noopener">SavvyAviation ↗</a> and <a href="https://www.flysto.net/logs" target="_blank" rel="noopener">FlySto ↗</a>, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
@@ -227,7 +227,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
   </div>
 
-  <p class="fine">v0.7.6 (06-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
+  <p class="fine">v0.7.7 (07-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
 </div>
 
 <script>
@@ -236,7 +236,17 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   const SKEY = 'cpa-hub-session';
   const $ = id => document.getElementById(id);
   let session = ''; try { session = localStorage.getItem(SKEY) || ''; } catch (e) {}
-  let rid = '', waitTimer = null, pollTimer = null, me = null;
+  let waitTimer = null, pollTimer = null, me = null;
+  // v0.7.7 (07-Dec-2026): the sign-in request is kept in localStorage (PKEY, shared with Calibrating's step 1) so the
+  // wait survives iOS reloading this page while you're in Gmail/Chrome; failed checks retry; coming back checks at once;
+  // a session another tab of this browser got is adopted. Same as Tracking v0.54 (App Conventions §8c).
+  const PKEY = 'cpa-hub-pending';
+  const pdGet = () => { try { const p = JSON.parse(localStorage.getItem(PKEY) || 'null'); return p && p.rid ? p : null; } catch (e) { return null; } };
+  const pdSet = p => { try { p ? localStorage.setItem(PKEY, JSON.stringify(p)) : localStorage.removeItem(PKEY); } catch (e) {} };
+  function stopWaiting(){ clearInterval(waitTimer); waitTimer = null; document.removeEventListener('visibilitychange', waitCheck); }
+  function startWaiting(){ stopWaiting(); waitTimer = setInterval(waitCheck, 3000); document.addEventListener('visibilitychange', waitCheck); }
+  function adoptOtherTab(){ if (session) return false; let s = ''; try { s = localStorage.getItem(SKEY) || ''; } catch (e) {} if (!s) return false; session = s; stopWaiting(); pdSet(null); show(); return true; }
+  window.addEventListener('storage', e => { if (e.key === SKEY && e.newValue) adoptOtherTab(); });
   const LKEY = 'cpa-hub-list-hidden';
 
   const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -255,7 +265,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
     return j;
   }
-  function setSession(s){ session = s; try { s ? localStorage.setItem(SKEY, s) : localStorage.removeItem(SKEY); } catch (e) {} }
+  function setSession(s){ session = s; try { s ? localStorage.setItem(SKEY, s) : localStorage.removeItem(SKEY); } catch (e) {} if (s){ stopWaiting(); pdSet(null); } }
 
   // ---- signed out / in ----
   function show(){
@@ -294,19 +304,30 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     $('sendBtn').disabled = true;
     try {
       const j = await call('signin', { json: { email } });
-      rid = j.rid; $('codeRow').hidden = false; $('otp').focus();
+      $('codeRow').hidden = false; $('otp').focus();
       msg('signinMsg', 'Sent. Tap the link in the email, or type the code. This page signs itself in either way.', 'ok');
-      clearInterval(waitTimer); waitTimer = setInterval(waitCheck, 3000);
+      if (j.rid){ pdSet({ rid: j.rid, email, exp: Date.now() + (j.minutes || 30) * 60e3 }); startWaiting(); }
     } catch (e) { msg('signinMsg', e.message, 'err'); }
     $('sendBtn').disabled = false;
   };
+  let checking = false;
   async function waitCheck(){
-    if (!rid || session) { clearInterval(waitTimer); return; }
-    try { const j = await call('waiting', { json: { rid } }); if (j.session){ clearInterval(waitTimer); setSession(j.session); show(); } }
-    catch (e) { clearInterval(waitTimer); msg('signinMsg', e.message, 'err'); }
+    if (adoptOtherTab()) return;
+    const pd = pdGet();
+    if (!pd || session) { stopWaiting(); return; }
+    if (document.visibilityState !== 'visible' || checking) return;
+    if (Date.now() > pd.exp) { stopWaiting(); pdSet(null); msg('signinMsg', 'That sign-in email has expired. Send a new one.', 'err'); return; }
+    checking = true;
+    try {
+      const r = await fetch(API + '?op=waiting', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rid: pd.rid }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 410 || r.status === 400) { stopWaiting(); pdSet(null); msg('signinMsg', j.error || 'That sign-in request has expired.', 'err'); }
+      else if (r.ok && j.session) { setSession(j.session); show(); }
+    } catch (e) { /* offline or iOS waking up: try again on the next tick */ }
+    finally { checking = false; }
   }
   $('otpBtn').onclick = async () => {
-    try { const j = await call('verify', { json: { email: $('email').value.trim(), otp: $('otp').value } }); clearInterval(waitTimer); setSession(j.session); show(); }
+    try { const j = await call('verify', { json: { email: $('email').value.trim(), otp: $('otp').value } }); setSession(j.session); show(); }
     catch (e) { msg('signinMsg', e.message, 'err'); }
   };
   $('otp').addEventListener('keydown', e => { if (e.key === 'Enter') $('otpBtn').click(); });
@@ -653,6 +674,13 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
       catch (e) { $('signedOut').hidden = false; msg('signinMsg', e.message, 'err'); return; }
     }
     show();
+    // still waiting from before a reload (iOS often reloads this page while you're in Gmail or Chrome)
+    const pd = pdGet();
+    if (pd && !session && Date.now() < pd.exp) {
+      $('email').value = pd.email || ''; $('codeRow').hidden = false;
+      msg('signinMsg', 'Waiting for you to tap the link in the email sent to ' + pd.email + ' (or type the code). This page signs itself in.', 'ok');
+      startWaiting(); waitCheck();
+    } else if (pd) pdSet(null);
   })();
 })();
 </script>
