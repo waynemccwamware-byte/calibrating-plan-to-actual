@@ -239,7 +239,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   let waitTimer = null, pollTimer = null, me = null;
   // v0.7.7 (07-Dec-2026): the sign-in request is kept in localStorage (PKEY, shared with Calibrating's step 1) so the
   // wait survives iOS reloading this page while you're in Gmail/Chrome; failed checks retry; coming back checks at once;
-  // a session another tab of this browser got is adopted. Same as Tracking v0.54 (App Conventions §8c).
+  // a session another tab of this browser got is adopted. Same as Tracking v0.54 (App Conventions §8d).
   const PKEY = 'cpa-hub-pending';
   const pdGet = () => { try { const p = JSON.parse(localStorage.getItem(PKEY) || 'null'); return p && p.rid ? p : null; } catch (e) { return null; } };
   const pdSet = p => { try { p ? localStorage.setItem(PKEY, JSON.stringify(p)) : localStorage.removeItem(PKEY); } catch (e) {} };
