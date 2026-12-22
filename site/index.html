@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Calibrating your Plan to Actual Flight Data v0.10.0 (22-Dec-2026, Wayne): cleanup. The hub loads by itself (last 12 months, then older logs) and checks for new ones when the app opens; steps 1 and 2 fold to one line once loaded; the period is a slim bar above the results with a calendar; answers and charts come first, with the basis text and settings folded; History starts date for the historical curves. Steps renumbered: 1 logs, 2 ForeFlight plans, 3 plan vs. actual, 4 historical performance. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.36 (22-Dec-2026, Wayne): the tail number is filled in from the hub every time (right after signing in, the load could start before the hub had said which airplane it is); flights already loaded without one get it on the next Load from the hub. The hub period list fits its box. Both boxes say Add log files; the line under each says where they are kept. Open the hub stays full screen under the Control Panel's address. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.35 (22-Dec-2026, Wayne): step 1 is two cards side by side (stacked on a phone): This device only (no sign-in, never uploads) and Flight Log Hub (email sign-in; its own drop box adds logs here and at the hub). Logs dropped on the left card no longer go to the hub when signed in. Shared below: Now showing, sample/forget buttons, folds. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.34 (21-Dec-2026, Wayne): the hub sign-in message points up to the sign-in box and says the load starts by itself. -->
@@ -155,9 +156,6 @@
   .src-card > .drop{ flex:1 1 auto; }
   .src-card .drop .sub{ font-size:12px; color:var(--text-muted); }
   .src-form{ display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:12.5px; }
-  #hubRow{ margin:8px 0 0; }
-  #hubRow label{ flex:none; }
-  .src-form #hubSpan{ font:500 13px 'IBM Plex Sans', sans-serif; padding:5px 8px; }
   .src-form[hidden], .src-links[hidden], #hubSignin[hidden], #hubIn[hidden]{ display:none; }
   .src-form .fld{ flex:1 1 auto; width:auto; min-width:0; height:40px; text-align:left; }
   .src-form .btn{ white-space:nowrap; height:40px; padding:0 14px; }
@@ -165,6 +163,32 @@
   .hub-msg{ font-size:12.5px; color:var(--teal); margin:0 0 8px; line-height:1.45; }
   .hub-msg:empty, .loaded:empty{ display:none; }
   .hub-msg.warn{ color:var(--alert); }
+  .step-body p.hub-sync{ margin:8px 0 0; }
+  .hub-sync .ok{ color:var(--teal); } .hub-sync .amb{ color:var(--amber); }
+  /* v0.10.0: folding steps, the period bar, date fields with a calendar */
+  .fold-b{ background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; letter-spacing:inherit; text-align:left; cursor:pointer; width:100%; }
+  .fold-b .chev{ display:inline-block; color:var(--amber); font-size:11px; margin-right:7px; transition:transform .15s; vertical-align:1px; }
+  .fold-b:focus-visible{ outline:2px solid var(--amber); outline-offset:3px; border-radius:4px; }
+  .step.folded .chev{ transform:rotate(-90deg); }
+  .step.folded .step-body > :not(h2){ display:none; }
+  .step-sub .amb{ color:var(--amber); }
+  details.outer > details.settings{ margin-left:14px; }
+  .pbar{ background:var(--bg-panel); border:1px solid var(--bezel-hi); border-radius:10px; padding:8px 12px; font-size:12.5px; }
+  .pbar-top{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; }
+  .pbar-l{ font-size:13.5px; font-weight:600; }
+  .pbar .seg button{ padding:7px 11px; }
+  .pbar-dates{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; margin-top:8px; }
+  .pbar-dates[hidden]{ display:none; }
+  .pbar-dates .sub{ color:var(--text-muted); font-size:11.5px; }
+  .pbar-sum{ margin-top:7px; color:var(--text-muted); } .pbar-sum b{ color:var(--text-primary); font-weight:600; }
+  .datef{ display:inline-flex; align-items:stretch; }
+  .datef .fld{ width:128px; text-align:left; font-size:14px; border-radius:6px 0 0 6px; }
+  .cal{ position:relative; display:inline-flex; align-items:center; justify-content:center; width:36px; border:1px solid var(--bezel-hi); border-left:0; border-radius:0 6px 6px 0; color:var(--amber); overflow:hidden; }
+  .cal:hover{ background:rgba(245,166,35,.12); }
+  .cal svg{ width:17px; height:17px; }
+  .cal input{ position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:0; padding:0; margin:0; font-size:16px; }
+  .how-b p{ font-size:12px; color:var(--text-muted); line-height:1.5; margin:6px 0; } .how-b b{ color:var(--text-primary); font-weight:600; }
+  #daSave{ margin-top:8px; }
   .now-row{ display:flex; align-items:center; justify-content:space-between; gap:8px 14px; margin-top:10px; font-size:12.5px; }
   .now b{ font-weight:600; } .now span{ color:var(--teal); }
   .now-btns{ display:flex; gap:8px; flex:none; }
@@ -176,13 +200,13 @@
     .src-or span{ padding:0 12px; }
     .now-row{ flex-direction:column; align-items:stretch; }
     .now-btns .btn{ flex:1 1 0; padding:8px 4px; min-height:44px; }
+    .pbar .seg{ display:grid; grid-template-columns:repeat(3,1fr); width:100%; } .pbar .seg button{ padding:10px 4px; border-bottom:1px solid var(--bezel-hi); }
+    .pbar-dates{ display:grid; grid-template-columns:auto minmax(0,1fr); } .pbar-dates .datef{ width:100%; } .pbar-dates .datef .fld{ flex:1 1 auto; min-width:0; } .pbar-dates .sub{ grid-column:1 / -1; } .pbar-dates .sub:empty{ display:none; }
+    .datef .fld{ width:122px; height:44px; font-size:16px; } .cal{ flex:none; width:44px; }
   }
   @media (max-width:560px){
     .src-form .fld, .src-form .btn{ height:44px; }
-    #hubRow{ flex-wrap:wrap; }
     #hubEmail{ flex:1 0 100%; } #hubSend{ flex:1 1 auto; } #hubSignin .src-form:first-of-type{ flex-wrap:wrap; }
-    #hubRow label{ flex:1 0 100%; }
-    .src-form #hubSpan{ font-size:16px; }
   }
   .step-body .hub-about p.hint{ margin:4px 0 6px; }
   .loaded{ font:500 12.5px 'IBM Plex Mono', monospace; color:var(--teal); margin-top:8px; overflow-wrap:anywhere; }
@@ -593,9 +617,9 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   <div class="ggp-nav-row"><nav id="ggpNav" class="ggp-nav" aria-label="GeezerGeek Pilot apps"></nav></div>
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.9.36</span>
+    <span class="ver mono">v0.10.0</span>
   </div>
-  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, Avidyne Entegra engine logs, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. Logs are read on your device; they go online only if you add them in the Flight Log Hub card (step 1).</p>
+  <p class="purpose-line"><span class="purpose-label">Purpose:</span> See how close your ForeFlight plans come to what the airplane actually does, and whether it is delivering the fuel flow and speed it should. Load your engine-data logs, then your ForeFlight plans. Logs stay on your device unless you add them to the Flight Log Hub.</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
   <div class="move-note hidden" id="moveNote" role="status">
     <button type="button" class="mv-x" id="mvX" aria-label="Hide this note">×</button>
@@ -608,7 +632,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     <section class="step">
       <div class="step-num">1</div>
       <div class="step-body">
-        <h2>Load flight logs <span class="step-sub" id="s1Sub">Two ways to do it. Pick A or B.</span></h2>
+        <h2><button type="button" class="fold-b" aria-expanded="true"><span class="chev" aria-hidden="true">▼</span>Flight logs <span class="step-sub" id="s1Sub">Two ways to load them. Pick A or B.</span></button></h2>
         <div class="src-cards">
           <div class="src-card">
             <div class="src-head"><span class="opt">Option A</span><h3>This device only</h3><span class="tag">No sign-in</span></div>
@@ -643,15 +667,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
                 <span><b>Add log files</b><span class="can-drop"> or drop them here</span></span>
                 <span class="sub">Kept on this device and in the hub</span>
               </label>
-              <div class="src-form" id="hubRow">
-                <label for="hubSpan">Already in the hub:</label>
-                <select class="fld" id="hubSpan">
-                  <option value="365">last 12 months</option>
-                  <option value="730">last 2 years</option>
-                  <option value="all">all logs</option>
-                </select>
-                <button class="btn primary" id="btnHub" type="button">Load from the hub</button>
-              </div>
+              <p class="hint hub-sync" id="hubSync" role="status" aria-live="polite"></p>
             </div>
           </div>
         </div>
@@ -664,8 +680,10 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
             <button class="btn" id="btnForget" type="button">Forget data on this device</button>
           </div>
         </div>
+        <details class="settings outer" id="s1Help">
+          <summary><b>Help and details</b> <span id="acSum">add your tail number</span></summary>
         <details class="settings" id="settings">
-          <summary><b>Aircraft:</b> <span id="acSum">add your tail number</span></summary>
+          <summary><b>Aircraft and tail number</b></summary>
           <div class="trow">
             <div class="lbl">Tail number <span class="sub">matches your ForeFlight Flights; looked up in the FAA registry; saved on this device</span></div>
             <div class="val"><input class="fld" id="setTail" name="aircraft-reg" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" style="width:110px;text-align:left;text-transform:uppercase" placeholder="N12345"></div>
@@ -683,7 +701,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
           <summary><b>What the hub is, and setting up your own</b></summary>
           <div class="hub-about">
             <p class="hint"><b>Flights stored on this device</b> are short summaries of each flight (times, fuel, cruise numbers), kept only in this browser. They are what the charts use. Another browser or device starts empty until you load logs there too.</p>
-            <p class="hint"><b>The Flight Log Hub</b> is your online home for the raw logs. Add the logs from the SD card once, at the hub or in the Flight Log Hub card here (Mac or iPhone), and it sends each new one on to Savvy Aviation and FlySto, keeps the original files in your own Google Drive, and skips any it has seen before. Load from the hub then brings into this browser only the flights it doesn't have yet, so any device can catch up without the SD card.</p>
+            <p class="hint"><b>The Flight Log Hub</b> is your online home for the raw logs. Add the logs from the SD card once, at the hub or in the Flight Log Hub card here (Mac or iPhone), and it sends each new one on to Savvy Aviation and FlySto, keeps the original files in your own Google Drive, and skips any it has seen before. While you are signed in, this browser gets the flights it does not have yet each time the app opens, so any device can catch up without the SD card.</p>
             <p class="hint"><b>Your own hub:</b> anyone can have one. Open the <a href="hub/">Flight Log Hub</a>, sign in with your email (a 6-digit code is emailed to you; no password), then connect whichever you use: your Savvy token, your FlySto token and your Google Drive. Each is optional, and the hub holds only your own logs and keys. Then sign in here with the same email.</p>
           </div>
         </details>
@@ -695,11 +713,53 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
           <summary><b>Data in the logs</b></summary>
           <div id="dataFieldsBody"></div>
         </details>
+        </details>
       </div>
     </section>
 
-    <!-- step 4's two knobs; renderPlans places this block first in step 4, above the verdict (v0.9.10) -->
-    <div id="planKnobs" class="plan-knobs" hidden>
+
+
+    <section class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h2><button type="button" class="fold-b" aria-expanded="true"><span class="chev" aria-hidden="true">▼</span>ForeFlight plans <span class="step-sub" id="s2Sub">to compare in step 3</span></button></h2>
+        <p class="hint">Load a <b style="color:var(--text-primary);font-weight:500">plan file</b>: the planned ETE and fuel to destination for each flight, from your saved ForeFlight Flights.</p>
+        <label class="drop key" id="dropPlan" style="padding:10px 14px">
+          <input type="file" id="planFile" accept=".json,application/json,.csv,text/csv">
+          <b>Choose a plan file</b> (.json or .csv) or drop it here
+        </label>
+        <div class="loaded" id="planStatus" role="status" aria-live="polite"></div>
+        <details class="settings" id="planHow"><summary><b>Don’t have a plan file yet?</b> Make one with Claude, or fill in a template</summary>
+        <p class="hint" style="margin-bottom:6px"><b style="color:var(--text-primary);font-weight:500">A. With Claude and the ForeFlight connector</b> (makes a .json file): copy the request, paste it into a Claude chat, download the .json file Claude gives you. The dates are the flights picked in the “Flights to show” bar below, the tail number the one in step 1. New to connecting Claude and ForeFlight? See the <a href="https://claude-foreflight-primer.netlify.app/" target="_blank" rel="noopener">Claude + ForeFlight Primer&nbsp;↗</a> (opens in a new window).</p>
+        <label class="unitrow" style="margin:0 0 2px;font-size:12.5px;align-items:flex-start"><input type="checkbox" id="reqPerf" checked style="margin-top:1px"> <span>Include planned distance and cruise TAS<br><span style="color:var(--text-muted);font-size:11.5px">to tell whether cruise speed or routing explains the time; one ForeFlight lookup per flight, so allow a few minutes per hundred flights (12 months is plenty)</span></span></label>
+        <div class="actions" style="margin:6px 0"><button class="btn primary" id="btnCopyReq" type="button">Copy the request for Claude</button></div>
+        <details class="settings" style="margin:0 0 10px;border-top:0;padding-top:0"><summary>Show the request</summary>
+        <pre id="ffReq" class="mono" style="white-space:pre-wrap;font-size:11.5px;line-height:1.5;color:var(--text-muted);background:var(--bg-deep);border:1px solid var(--bezel);border-radius:8px;padding:8px 10px;margin:4px 0 0"></pre>
+        </details>
+        <p class="hint" style="margin-bottom:6px"><b style="color:var(--text-primary);font-weight:500">B. Without Claude</b> (makes a .csv file): download the template and fill in one row per flight from each Flight’s navlog in ForeFlight (date and time, from, to, ETE, fuel to destination; distance and TAS too, to check cruise speed).</p>
+        <div class="actions"><button class="btn" id="btnPlanTpl" type="button">Download the CSV template</button></div>
+        </details>
+      </div>
+    </section>
+
+    <div id="results" class="panel hidden">
+
+      <section class="pbar" aria-label="Flights to show">
+        <div class="pbar-top"><span class="pbar-l">Flights to show</span>
+          <div class="seg" id="period" role="group" aria-label="Period">
+            <button type="button" data-p="last">Last flight</button><button type="button" data-p="30">30 days</button><button type="button" data-p="90">90 days</button><button type="button" data-p="365">12 months</button><button type="button" data-p="all">All</button><button type="button" id="btnCustom" aria-expanded="false">Custom dates</button>
+          </div></div>
+        <div class="pbar-dates" id="customRow" hidden><span>From</span> <span class="datef"><input class="fld" id="from" autocomplete="off" placeholder="first flight" aria-label="first date"><span class="cal"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="date" tabindex="-1" aria-label="Calendar for first date"></span></span> <span>to</span> <span class="datef"><input class="fld" id="to" autocomplete="off" placeholder="today" aria-label="last date"><span class="cal"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="date" tabindex="-1" aria-label="Calendar for last date"></span></span> <span class="sub" id="rangeNote"></span></div>
+        <div class="pbar-sum" id="sumLine"></div>
+      </section>
+
+      <section class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h2>Plan vs. actual</h2>
+          <p class="msg">Calibrate your ForeFlight performance numbers to real life.</p>
+          <div id="planBlock"></div>
+          <details class="settings" id="planKnobs"><summary><b>Settings</b> <span id="knobSum"></span></summary>
       <div class="trow">
         <div class="lbl">Pattern/approach time <span class="sub">added to every ForeFlight ETE; fixed, the app doesn’t tune it</span></div>
         <div class="val"><input class="fld" id="setArr" inputmode="decimal" autocomplete="off"><span class="uom">min</span></div>
@@ -709,80 +769,37 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
         <div class="val"><input class="fld" id="setDev" inputmode="decimal" autocomplete="off"><span class="uom">%</span></div>
       </div>
       <div class="actions"><button class="btn" id="btnDefaults" type="button">Restore defaults (5 min, 15%)</button></div>
-    </div>
-
-    <section class="step">
-      <div class="step-num">2</div>
-      <div class="step-body">
-        <h2>Time Period</h2>
-        <p class="hint">The flights to look at; type dates as dd-mmm-yyyy (e.g. 01-Dec-2025), and leave one blank for “from your first flight” or “to today”. It also sets the dates in the request for your ForeFlight plans (step 3).</p>
-        <div class="seg" id="period" role="group" aria-label="Period">
-          <button type="button" data-p="last">Last flight</button><button type="button" data-p="30">30 days</button><button type="button" data-p="90">90 days</button><button type="button" data-p="365">12 months</button><button type="button" data-p="all">All</button>
-        </div>
-        <div class="trow" style="margin-top:8px">
-          <div class="lbl">Or from <input class="fld" id="from" autocomplete="off" placeholder="first flight" style="width:140px;text-align:left;font-size:14px"> to <input class="fld" id="to" autocomplete="off" placeholder="today" style="width:140px;text-align:left;font-size:14px"> <span class="sub" id="rangeNote"></span></div>
-        </div>
-        <div class="tiles hidden" id="sumTiles"></div>
-      </div>
-    </section>
-
-    <section class="step">
-      <div class="step-num">3</div>
-      <div class="step-body">
-        <h2>Your ForeFlight plans <span style="font-weight:400;color:var(--text-muted)">(for step 4)</span></h2>
-        <p class="hint">Load a <b style="color:var(--text-primary);font-weight:500">plan file</b>: the planned ETE and fuel to destination for each flight, from your saved ForeFlight Flights.</p>
-        <label class="drop key" id="dropPlan" style="padding:10px 14px">
-          <input type="file" id="planFile" accept=".json,application/json,.csv,text/csv">
-          <b>Choose a plan file</b> (.json or .csv) or drop it here
-        </label>
-        <h3 style="margin-top:12px">Don’t have a plan file yet? Make one either way, then load it above</h3>
-        <p class="hint" style="margin-bottom:6px"><b style="color:var(--text-primary);font-weight:500">A. With Claude and the ForeFlight connector</b> (makes a .json file): copy the request, paste it into a Claude chat, download the .json file Claude gives you. The dates come from step 2, the tail number from your settings. New to connecting Claude and ForeFlight? See the <a href="https://claude-foreflight-primer.netlify.app/" target="_blank" rel="noopener">Claude + ForeFlight Primer&nbsp;↗</a> (opens in a new window).</p>
-        <label class="unitrow" style="margin:0 0 2px;font-size:12.5px;align-items:flex-start"><input type="checkbox" id="reqPerf" checked style="margin-top:1px"> <span>Include planned distance and cruise TAS<br><span style="color:var(--text-muted);font-size:11.5px">to tell whether cruise speed or routing explains the time; one ForeFlight lookup per flight, so allow a few minutes per hundred flights (12 months is plenty)</span></span></label>
-        <div class="actions" style="margin:6px 0"><button class="btn primary" id="btnCopyReq" type="button">Copy the request for Claude</button></div>
-        <details class="settings" style="margin:0 0 10px;border-top:0;padding-top:0"><summary>Show the request</summary>
-        <pre id="ffReq" class="mono" style="white-space:pre-wrap;font-size:11.5px;line-height:1.5;color:var(--text-muted);background:var(--bg-deep);border:1px solid var(--bezel);border-radius:8px;padding:8px 10px;margin:4px 0 0"></pre>
-        </details>
-        <p class="hint" style="margin-bottom:6px"><b style="color:var(--text-primary);font-weight:500">B. Without Claude</b> (makes a .csv file): download the template and fill in one row per flight from each Flight’s navlog in ForeFlight (date and time, from, to, ETE, fuel to destination; distance and TAS too, to check cruise speed).</p>
-        <div class="actions"><button class="btn" id="btnPlanTpl" type="button">Download the CSV template</button></div>
-        <div class="loaded" id="planStatus" role="status" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <div id="results" class="panel hidden">
-
-      <section class="step">
-        <div class="step-num">4</div>
-        <div class="step-body">
-          <h2>Plan vs. actual</h2>
-          <p class="msg">Calibrate your ForeFlight performance numbers to real life.</p>
-          <div id="planBlock"></div>
+          </details>
+          <details class="settings how" id="how3" hidden><summary><b>How this is worked out</b></summary><div class="how-b"></div></details>
         </div>
       </section>
 
       <section class="step">
-        <div class="step-num">5</div>
+        <div class="step-num">4</div>
         <div class="step-body">
           <h2>Your historical performance</h2>
           <p class="msg">Am I operating my aircraft properly to get the performance it has delivered before?</p>
-          <p class="hint">All actual data, no book figures. The <b style="color:var(--text-primary);font-weight:500">historical</b> curves are fitted to every flight stored in this browser (after an engine, prop or airframe change, keep only the logs since). Dots are the flights in the period you picked. Cruise at full throttle, lean of peak, steady stretches of 5 minutes or more; density altitude is worked out from each log’s pressure altitude and OAT.</p>
           <div id="daBlock"></div>
+          <div class="chart cockpit" id="chDaFf"></div>
+          <div class="chart cockpit" id="chDaTas"></div>
           <div class="dacheck" id="daCheck">
             <span class="lbl">In flight? Enter the density altitude from the panel’s AUX page</span>
             <input class="fld" id="daIn" inputmode="numeric" autocomplete="off" placeholder="7500"><span class="uom">ft</span>
             <span class="out" id="daOut"></span>
           </div>
-          <label class="unitrow"><input type="checkbox" id="showDots" checked> Show this period’s flights on the charts</label>
-          <div class="chart cockpit" id="chDaFf"></div>
-          <div class="chart cockpit" id="chDaTas"></div>
-          <div class="actions">
-            <button class="btn primary" id="btnSaveCharts" type="button">Save charts for the cockpit</button>
-            <label class="unitrow" style="margin:0"><input type="checkbox" id="lightPng"> Save it with a light background (for printing)</label>
-          </div>
-          <p class="hint" style="margin-top:8px">Makes one picture of both historical curves, gridded every 500 ft, 0.5 gph and 2 kt. On an iPhone or iPad it opens the share sheet: pick ForeFlight to put it in Documents (it takes PNG images), or Save Image for Photos. On a computer it copies the picture (paste it into a note) and saves it to Downloads. The page itself needs a connection to open, so the saved picture is what you’ll have in flight. Your flights and settings stay in this browser.</p>
+          <div class="actions" id="daSave"><button class="btn primary" id="btnSaveCharts" type="button">Save charts for the cockpit</button></div>
+          <details class="settings" id="histSet"><summary><b>Settings</b> <span id="histSum"></span></summary>
+            <div class="trow"><div class="lbl">History starts <span class="sub">the historical curves use only flights from this date on; set it after an engine, prop or airframe change. Blank = first flight</span></div>
+              <div class="val"><span class="datef"><input class="fld" id="histFrom" autocomplete="off" placeholder="first flight" aria-label="the date history starts"><span class="cal"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="date" tabindex="-1" aria-label="Calendar for the date history starts"></span></span></div></div>
+            <label class="unitrow"><input type="checkbox" id="showDots" checked> Show this period’s flights on the charts</label>
+            <label class="unitrow" ><input type="checkbox" id="lightPng"> Save it with a light background (for printing)</label>
+          </details>
+          <details class="settings" id="saveHow"><summary><b>What “Save charts for the cockpit” does</b></summary><p class="hint" style="margin-top:8px">Makes one picture of both historical curves, gridded every 500 ft, 0.5 gph and 2 kt. On an iPhone or iPad it opens the share sheet: pick ForeFlight to put it in Documents (it takes PNG images), or Save Image for Photos. On a computer it copies the picture (paste it into a note) and saves it to Downloads. The page itself needs a connection to open, so the saved picture is what you’ll have in flight. Your flights and settings stay in this browser.</p></details>
           <h3>Headwind or tailwind, share of cruise time</h3>
           <div id="windBlock"></div>
           <h3>GAMI spread</h3>
           <div id="gamiBlock"></div>
+          <details class="settings how" id="how4" hidden><summary><b>How this is worked out</b></summary><p class="hint">All actual data, no book figures. The <b style="color:var(--text-primary);font-weight:500">historical</b> curves are fitted to every flight stored in this browser (after an engine, prop or airframe change, set History starts under Settings). Dots are the flights to show, picked in the bar above. Cruise at full throttle, lean of peak, steady stretches of 5 minutes or more; density altitude is worked out from each log’s pressure altitude and OAT.</p><div class="how-b"></div></details>
         </div>
       </section>
 
@@ -1459,11 +1476,36 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       const names = arr.map(f => f.file);
       await dbDel(names);
       FL = FL.filter(f => !names.includes(f.file));
-      // logs from the hub that were removed here aren't fetched again (they'd come back on the next Load from the hub)
+      // logs from the hub that were removed here aren't fetched again (they'd come back on the next hub check)
       try { const sk = new Set(JSON.parse(localStorage.getItem(HUB_SKIP)) || []); arr.filter(f => f.hub).forEach(f => sk.add('name:' + f.file)); localStorage.setItem(HUB_SKIP, JSON.stringify([...sk])); } catch (e) {}
       $('loaded').className = 'loaded'; $('loaded').textContent = nFl(arr.length) + ' from ' + k + ' removed. ' + nFl(FL.filter(f => !f.example).length) + ' stored on this device.';
       renderAll();
     }));
+  }
+  // ---------- v0.10.0: steps 1 and 2 fold to one line ----------
+  const stepOf = id => $(id).closest('.step');
+  function fold(id, on){ const st = stepOf(id); st.classList.toggle('folded', on); st.querySelector('.fold-b').setAttribute('aria-expanded', String(!on)); }
+  document.querySelectorAll('.fold-b').forEach(b => b.addEventListener('click', () => { const st = b.closest('.step'); fold(b.querySelector('.step-sub').id, !st.classList.contains('folded')); }));
+  let syncTxt = '';   // the hub's part of step 1's line
+  const spanTxt = a => { const d = a.map(dayOf).filter(Boolean).sort(); return d.length ? fmtDate(d[0]) + (d.length > 1 ? ' to ' + fmtDate(d[d.length - 1]) : '') : ''; };
+  function subs(){
+    const mine = EXAMPLE ? [] : FL.filter(f => !f.example);
+    $('s1Sub').innerHTML = mine.length ? (S.tail ? '<b>' + esc(S.tail) + '</b> · ' : '') + nFl(mine.length) + ', ' + spanTxt(mine) + ' · ' + (syncTxt || 'on this device') : (syncTxt && !EXAMPLE ? syncTxt : 'Two ways to load them. Pick A or B.');
+    $('s2Sub').textContent = PLANS.length && !EXAMPLE ? PLANS.length + ' planned flights loaded' : 'to compare in step 3';
+    $('knobSum').textContent = 'pattern/approach ' + S.arr + ' min, set aside over ' + (S.dev != null ? S.dev : DEFAULTS.dev) + '% off the planned distance';
+    $('histSum').textContent = 'history starts ' + (S.histFrom ? fmtDate(S.histFrom) : 'with your first flight');
+    if (document.activeElement !== $('histFrom')) $('histFrom').value = S.histFrom ? fmtDate(S.histFrom) : '';
+  }
+  // the "Basis:" sentences move from the answers into each step's "How this is worked out"
+  function tuck(howId, blocks){
+    const how = $(howId), box = how.querySelector('.how-b'); let h = '';
+    blocks.forEach(([id, name]) => { const el = $(id); if (!el) return;
+      el.querySelectorAll('.src').forEach(x => {
+        const t = x.innerHTML.trim(); if (!/^Basis:/.test(t) || x.closest('.standin') || x.closest('details')) return;
+        h += '<p><b>' + name + ':</b> ' + t.replace(/^Basis:\s*/, '').replace(/^./, c => c.toUpperCase()) + '</p>';
+        const p = x.parentNode; x.remove(); if (!p.textContent.trim()) p.remove();
+      }); });
+    box.innerHTML = h; how.hidden = !box.innerHTML && !how.querySelector('p');
   }
   // v0.9.35: what the page shows now, always one line under step 1's cards; #loaded only carries messages
   function nowShow(){
@@ -1473,29 +1515,27 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       el.textContent = FL.length + ' sample flight logs (' + SAMPLE.aircraft.tail + ', ' + fmtDate(rf || d[0]) + ' to ' + fmtDate(d[d.length - 1]) + (nOld ? ', plus ' + nOld + ' earlier flights with a GAMI sweep, from ' + fmtDate(d[0]) : '') + ')';
     } else el.textContent = mine.length ? nFl(mine.length) + ' of yours, stored on this device (' + (S.tail ? S.tail + ', ' : '') + fmtDate(d[0]) + (d.length > 1 ? ' to ' + fmtDate(d[d.length - 1]) : '') + ')' : 'no flights yet';
   }
+  let customOpen = false;
   function renderAll(){
-    nowShow();
+    nowShow(); subs();
     moveNote();
     renderLoggers();
     renderDataFields();
     renderReq(); saveUI();
-    document.querySelectorAll('#period button').forEach(b => b.classList.toggle('on', !fromDate && !toDate && b.dataset.p === String(period)));
+    document.querySelectorAll('#period button[data-p]').forEach(b => b.classList.toggle('on', !fromDate && !toDate && b.dataset.p === String(period)));
+    $('btnCustom').classList.toggle('on', !!(fromDate || toDate)); if (fromDate || toDate) customOpen = true; $('customRow').hidden = !customOpen; $('btnCustom').setAttribute('aria-expanded', String(customOpen));
     $('from').value = fromDate ? fmtDate(fromDate) : ''; $('to').value = toDate ? fmtDate(toDate) : '';
     const all = FL.filter(f => f.airMin >= 5);
     $('results').classList.toggle('hidden', !all.length);
-    $('sumTiles').classList.toggle('hidden', !all.length);
     if (!all.length) return;
     const fl = inPeriod();
     const withFuel = fl.filter(f => f.gal != null);
     const hrs = fl.reduce((s, f) => s + f.airMin, 0) / 60, gal = withFuel.reduce((s, f) => s + f.gal, 0), nm = fl.reduce((s, f) => s + (f.dist || 0), 0);
     const span = fl.length ? dmy(ms(fl[fl.length - 1])) + (fl.length > 1 ? ' to ' + dmy(ms(fl[0])) : '') : '—';
-    $('sumTiles').innerHTML =
-      tile('Flights', fl.length, '', span) +
-      tile('Flight time', hrs.toFixed(1), 'h', 'takeoff to landing') +
-      (withFuel.length ? tile('Fuel burned', f0(gal), 'gal', 'fuel flow, start to shutdown' + (withFuel.length < fl.length ? '; ' + withFuel.length + ' of ' + fl.length + ' flights have fuel data' : ''), 'fuel')
-        : tile('Fuel burned', '—', '', 'not in these logs: ' + noFuelWhy(fl))) +
-      tile('Distance', f0(nm), 'NM', 'along the track');
+    $('sumLine').innerHTML = !fl.length ? 'No flights in those dates.' : '<b>' + nFl(fl.length) + '</b>, ' + span + ' · <b>' + hrs.toFixed(1) + ' h</b> in the air · ' +
+      (withFuel.length ? '<b>' + f0(gal) + ' gal</b>, start to shutdown' + (withFuel.length < fl.length ? ' (' + withFuel.length + ' of ' + fl.length + ' flights have fuel data)' : '') : 'no fuel: ' + noFuelWhy(fl)) + ' · <b>' + f0(nm) + ' NM</b>';
     renderPlans(fl); renderWind(fl); renderDA(fl); renderGami(fl);
+    tuck('how3', [['planBlock', 'Plan vs. actual']]); tuck('how4', [['daBlock', 'Historical performance'], ['windBlock', 'Headwind or tailwind'], ['gamiBlock', 'GAMI spread']]);
   }
 
   // why a period has no fuel or density altitude (v0.9.7): said plainly instead of zeros
@@ -1508,7 +1548,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     ['gs', 'Ground speed', 'takeoff and landing; with TAS, the wind'],
     ['ias', 'Indicated airspeed', 'takeoff and landing'],
     ['tas', 'True airspeed', 'TAS vs. DA chart, cruise TAS vs. plan, wind split'],
-    ['oat', 'Outside air temperature', 'density altitude (step 5)'],
+    ['oat', 'Outside air temperature', 'density altitude (step 4)'],
     ['pa', 'Pressure altitude', 'density altitude, cruise altitude'],
     ['ff', 'Fuel flow', 'fuel vs. plan, fuel flow vs. DA, leaning'],
     ['egt', 'EGT per cylinder', 'GAMI spread, how you leaned'],
@@ -1545,7 +1585,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   // v0.9.13: open "Data in the logs", scroll to it and (after a load with gaps) flash the rows with a ✗ or n/N
   function showDataFields(flash){
     const d = $('dataFields'); if (!d) return;
-    d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    fold('s1Sub', false); $('s1Help').open = true; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (flash){ d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); setTimeout(() => d.classList.remove('flash'), 3200); }
   }
   // ---------- stand-ins (v0.9.13) ----------
@@ -1555,7 +1595,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   function withSample(fn){
     const keep = { S, FL, PLANS, REF, period, fromDate, toDate, DAX, lastMatch, EXAMPLE };
     S = Object.assign({}, DEFAULTS, SAMPLE.settings, { sv: 2 }); FL = SAMPLE.flights.map(f => Object.assign({ example: true }, f));
-    PLANS = SAMPLE.plans; REF = []; period = 'all'; fromDate = SAMPLE.recentFrom || ''; toDate = ''; EXAMPLE = true;
+    PLANS = SAMPLE.plans; REF = []; period = '365'; fromDate = toDate = ''; EXAMPLE = true;
     try { return fn(); } finally { ({ S, FL, PLANS, REF, period, fromDate, toDate, DAX, lastMatch, EXAMPLE } = keep); }
   }
   const sampleName = () => esc(SAMPLE.aircraft.tail) + ', ' + esc(SAMPLE.aircraft.name.replace(/^Diamond Aircraft /, 'Diamond '));
@@ -1583,16 +1623,13 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   let lastMatch = null;
   const r05 = v => Math.round(v * 2) / 2;
   const sgnP = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
-  const placeKnobs = (el, before) => { const k = $('planKnobs') || KNOBS; KNOBS = k; k.hidden = false; if (before) el.insertBefore(k, before); else el.appendChild(k); };
-  let KNOBS = null;
   function renderPlans(fl, into){   // into: a scratch element (v0.9.13 stand-in); no knobs are moved into it
     const el = into || $('planBlock');
-    KNOBS = KNOBS || $('planKnobs');
     if (!PLANS.length){
-      el.innerHTML = '<p class="note">Load your ForeFlight plans in step 3 to calibrate against them.</p>'; if (!into) placeKnobs(el); lastMatch = null;
+      el.innerHTML = '<p class="note">Load your ForeFlight plans in step 2 to calibrate against them.</p>'; lastMatch = null;
       if (!into && !EXAMPLE){   // v0.9.14: the sample's two histograms, dimmed, so the user sees what the plans give
         const sh = sampleHists(el);
-        [sh.T, sh.F].forEach(c => { if (c && c.firstChild){ c.removeAttribute('id'); c.className = 'chart'; el.appendChild(c); standIn(c, 'load your ForeFlight plans in step 3 to see yours', true, ''); } });
+        [sh.T, sh.F].forEach(c => { if (c && c.firstChild){ c.removeAttribute('id'); c.className = 'chart'; el.appendChild(c); standIn(c, 'load your ForeFlight plans in step 2 to see yours', true, ''); } });
       }
       return;
     }
@@ -1619,7 +1656,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     const legsN = m.legs.length;
     if (!good.length){
       el.innerHTML = '<p class="note warn">None of the ' + legsN + ' legs in this period matched a planned flight' + (S.tail ? ' for ' + esc(S.tail) : '') + '. <span class="src">Matching needs the same tail number (set it in step 1) and a planned departure within 4 hours of the takeoff (14 hours when the plan has a date but no time).</span></p>';
-      if (!into) placeKnobs(el); return;
+      return;
     }
     const tR = medianOf(good.map(r => r.tr)), fR = medianOf(good.map(r => r.fr)), bR = medianOf(good.map(r => r.fq));
     const dMin = medianOf(good.map(r => r.over)), p80 = pctile(good.map(r => r.over), 0.8);
@@ -1673,8 +1710,8 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     if (split && split.nT >= 5) parts.push('cruise TAS <b>' + sgn(split.tasD) + ' kt</b> against ForeFlight’s (' + split.nT + ' legs)');
     if (split && split.dist != null) parts.push('distance flown <b>' + pct(split.dist) + '</b> against the planned route (' + split.n + ' legs)');
     if (arr.length >= 3) parts.push('arrival, 10 NM out to touchdown, <b>' + medianOf(arr).toFixed(1) + ' min</b> more than a straight-in (' + arr.length + ' legs)');
-    if (parts.length) h += '<p class="note">Where the time goes, medians: ' + parts.join('; ') + '. <span class="src">Basis: calculated from the GPS track and the steady cruise stretch; TAS from single-leg logs, against the planned cruise TAS at the planned altitude.' + (split && split.off ? ' ' + split.off + ' legs left out of distance: the route no longer fits the saved ETE.' : '') + ' Forecast winds aren’t saved with ForeFlight Flights, so wind can’t be split out.</span></p>';
-    h += '<div class="chart" id="chHistT"></div><div class="chart" id="chHistF"></div>';
+    let where = ''; if (parts.length) where = '<p class="note">Where the time goes, medians: ' + parts.join('; ') + '. <span class="src">Basis: calculated from the GPS track and the steady cruise stretch; TAS from single-leg logs, against the planned cruise TAS at the planned altitude.' + (split && split.off ? ' ' + split.off + ' legs left out of distance: the route no longer fits the saved ETE.' : '') + ' Forecast winds aren’t saved with ForeFlight Flights, so wind can’t be split out.</span></p>';
+    h += '<div class="chart" id="chHistT"></div><div class="chart" id="chHistF"></div>' + where;
     h += '<details class="settings"><summary>Matched legs (' + rows.length + ')</summary><div class="tbl-wrap"><table class="res"><tr><th>Date</th><th>Plan</th><th>ETE + ' + S.arr + '</th><th>Flown</th><th>Δ</th><th>Plan gal</th><th>Burned</th><th>Δ</th><th>Head­wind</th><th class="txt">Leaning</th></tr>' +
       rows.slice().sort((a, b) => Date.parse(b.L.g.takeoffUtc) - Date.parse(a.L.g.takeoffUtc)).map(r =>
         '<tr' + '><td class="txt' + (r.odd ? ' dim' : '') + '">' + dmy(Date.parse(r.L.g.takeoffUtc)) + '</td><td class="txt' + (r.odd ? ' dim' : '') + '">' + esc(r.p.from) + '→' + esc(r.p.to) + (r.odd ? ' <span class="pill" data-tip="' + esc('Set aside\n' + (r.oddT ? 'Flown very differently from the plan (time more than 60% off)' : 'Flown ' + pct(r.distDev) + ' off the planned distance (' + f0(r.L.g.dist) + ' NM vs. ' + f0(r.p.distNm) + ' NM; the limit is ' + (S.dev != null ? S.dev : DEFAULTS.dev) + '%)') + '\nLeft out of the medians') + '">set aside</span>' : '') + '</td>' +
@@ -1682,7 +1719,6 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
         '<td class="fuelc">' + f1(r.planGal) + '</td><td class="fuelc">' + f1(r.L.g.gal) + '</td><td class="' + (r.fr > 1.05 ? 'amb' : '') + '">' + (r.fr != null ? sgn(r.L.g.gal - r.planGal) : '—') + '</td><td>' + (r.L.g.hw != null ? f0(r.L.g.hw) : '—') + '</td><td class="txt">' + leanTag(r.L.f) + '</td></tr>').join('') +
       '</table></div><p class="note"><span class="src">Headwind in knots, true airspeed minus ground speed in level flight (negative is a tailwind). Δ in minutes and gallons.</span></p></details>';
     el.innerHTML = h;
-    if (!into) placeKnobs(el, el.firstChild);   // v0.9.10: first in step 4, above the verdict and the four cards that change with them
     // both histograms on one scale so 1.00 lines up
     const H = { lo: 0.7, hi: 1.5, step: 0.025 };
     histChart(el.querySelector('#chHistT'), good.map(r => r.tr), Object.assign({ title: 'Flight time', sub: 'actual ÷ (ETE + ' + S.arr + ' min); 1.00 = on plan', color: '#f5a623' }, H));
@@ -1750,7 +1786,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   let REF = [];   // [{date, da, ff, tas}]
   const RKEY = 'g1000Debrief.ref.v1';
   function periods(){
-    return String('').split(/\n/).map(l => l.trim()).map(l => { const m = /^(\S+)\s+(.*)$/.exec(l); const d = m && parseDay(m[1]); return d ? { from: d, label: m[2].replace(/\bexclude\b/i, '').trim() || fmtDate(d), exclude: /\bexclude\b/i.test(m[2]) } : null; }).filter(Boolean).sort((a, b) => a.from < b.from ? -1 : 1);
+    return S.histFrom ? [{ from: S.histFrom, label: 'history starts', exclude: false }] : [];   // v0.10.0: one date, set under step 4's Settings
   }
   function periodOf(day){ const ps = periods(); let p = null; for (const q of ps) if (q.from <= day) p = q; return p; }
   const excluded = day => { const p = periodOf(day); return !!(p && p.exclude); };
@@ -1839,7 +1875,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   // the panel readout, the dots box and the Save controls go with the user's own charts only (v0.9.13)
   function daControls(on){
     const act = $('btnSaveCharts').closest('.actions');
-    [$('daCheck'), $('showDots').closest('label'), act, act && act.nextElementSibling].forEach(x => { if (x) x.style.display = on ? '' : 'none'; });   // not [hidden]: .dacheck's display:flex would win
+    [$('daCheck'), $('showDots').closest('label'), act, $('saveHow')].forEach(x => { if (x) x.style.display = on ? '' : 'none'; });   // not [hidden]: .dacheck's display:flex would win
   }
   function renderDA(fl){
     const el = $('daBlock');
@@ -1887,9 +1923,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     const resT = hasT ? dotsT.filter(p => p.tas != null).map(p => { const f = fitWithout(expTi.filter(q => q.y != null), p, 2); return f ? p.tas - f(p.da / 1000) : null; }).filter(v => v != null) : [];
     const dF = resF.length ? medianOf(resF) : null, dT = resT.length ? medianOf(resT) : null;
     let h = '';
-    const tiles = '<div class="tiles">' +
-      tile('Your baseline', refCur.length + logsCur.length, 'flights', 'steady lean-of-peak cruise' + (cur ? ' since ' + fmtDate(cur.from) : '') + (days.length ? ', ' + fmtDate(days[0]) + ' to ' + fmtDate(days[days.length - 1]) : '')) +
-      '</div>';
+    const tiles = '<p class="hint" style="margin:8px 0 0">Your history: <b style="color:var(--text-primary)">' + nFl(refCur.length + logsCur.length) + '</b> with steady lean-of-peak cruise' + (days.length ? ', ' + fmtDate(days[0]) + ' to ' + fmtDate(days[days.length - 1]) : '') + (cur ? ' (history starts ' + fmtDate(cur.from) + ')' : '') + '.</p>';
     if (dF != null && (dT != null || !hasT)){
       let v;
       if (dT == null && Math.abs(dF) <= 0.25) v = '<p class="note good"><b>On the numbers.</b> At the density altitudes you flew, fuel flow came out where your airplane’s own record says it should (median ' + (dF >= 0 ? '+' : '−') + Math.abs(dF).toFixed(1) + ' gph against the baseline, ' + resF.length + ' flights). These logs record no airspeed, so TAS isn’t checked.';
@@ -1905,7 +1939,6 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       h += v + ' <span class="src">Basis: calculated; this airplane’s own past flights, not book figures. Each flight is compared with curves fitted to all the other baseline flights, so it is never compared with itself.</span></p>';
     }
     h += tiles;
-    const ps = periods(); if (ps.length) h += '<p class="note"><span class="src">Configuration periods: ' + ps.map(p => fmtDate(p.from) + ' ' + esc(p.label) + (p.exclude ? ' (left out)' : '')).join(' · ') + '. Historical curves use ' + (cur ? 'the current one, since ' + fmtDate(cur.from) : 'all data') + '.</span></p>';
     el.innerHTML = h;
     drawDA();
   }
@@ -1914,7 +1947,8 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   const leanTag = f => f && f.sweep ? '<span class="pill" title="Slow lean through peak: GAMI spread ' + f.sweep.spread.toFixed(2) + ' gph">GAMI sweep</span>' : f && f.lopBasis === 'pull' ? '<span class="pill" title="Mixture pulled from rich to lean of peak in seconds">Big pull</span>' : '—';
   function renderGami(fl){
     const el = $('gamiBlock'); if (!el) return;
-    const all = FL.filter(f => f.sweep && f.sweep.spread != null).sort((a, b) => dayOf(a) < dayOf(b) ? -1 : 1);
+    const cfg = currentConfig();
+    const all = FL.filter(f => f.sweep && f.sweep.spread != null && (!cfg || dayOf(f) >= cfg.from)).sort((a, b) => dayOf(a) < dayOf(b) ? -1 : 1);
     const inP = new Set(fl.filter(f => f.sweep).map(f => f.file));
     const nPull = fl.filter(f => f.lopBasis === 'pull').length, nSweep = fl.filter(f => f.sweep).length;
     let h = '<p class="note">Fuel flow difference between the first and last cylinder to peak, from a slow lean through peak. GAMI calls under <b>0.5 gph</b> well balanced. <span class="src">Basis: calculated from the logs; the 0.5 gph mark is from GAMI’s Lean Test page. Only slow sweeps count (45 s or more, every cylinder peaking); a big pull is too quick. This period: ' + nSweep + ' sweep' + (nSweep === 1 ? '' : 's') + ', ' + nPull + ' big pull' + (nPull === 1 ? '' : 's') + '.</span></p>';
@@ -2327,19 +2361,22 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     const t = v.slice(4), keep = og.get(t);
     return Object.assign({ keep, replace: true, replacedLabel, tail: t, tailFromLogs: true }, asideOf(keep));
   }
+  // one load at a time: files the user adds wait for the hub batch in progress
+  let loadChain = Promise.resolve();
+  const inTurn = fn => { const p = loadChain.then(fn, fn); loadChain = p.catch(() => {}); return p; };
   async function loadFiles(list, opts){
     opts = opts || {};
-    const st0 = $('loaded');
+    const st0 = opts.quiet ? document.createElement('div') : $('loaded');
     const picked = Array.from(list || []);
     if (picked.some(isZip)){ st0.className = 'loaded'; st0.textContent = 'Opening the zip file…'; }
     const ex = await expandFiles(picked);
     const files = ex.files.filter(isLog);
     if (!opts.toHub) $('hubUp').hidden = true;   // an earlier upload's result isn't about these logs
     if (ex.bad.length && !files.length){ st0.className = 'loaded warn'; st0.textContent = 'Couldn’t open ' + ex.bad.join('; ') + '.'; return; }
-    const st = $('loaded');
+    const st = st0;
     if (!files.length){ st.className = 'loaded warn'; st.textContent = 'No log files in that selection (G1000 .csv or Avidyne Engine_….log, loose, in a folder or in a .zip).'; return; }
     readSettings();
-    if (askOpen) askOpen(null);   // a new load answers an open airplane question with Cancel
+    if (askOpen && !opts.quiet) askOpen(null);   // a new load answers an open airplane question with Cancel
     // v0.9.20: the stored flights are read without leaving the sample, so Cancel can leave the sample showing
     const wasSample = EXAMPLE;
     const mine = EXAMPLE ? (await dbAll()).filter(f => !f.example) : FL.filter(f => !f.example);
@@ -2353,7 +2390,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     const skipped = [], failed = [];
     for (let i = 0; i < files.length; i++){
       const f = files[i];
-      sessionFiles.set(f.name, f);
+      if (!opts.quiet) sessionFiles.set(f.name, f);   // thousands of hub logs would fill the memory
       st.className = 'loaded'; st.textContent = 'Reading ' + (i + 1) + ' of ' + files.length + ': ' + f.name;
       if (have.has(f.name) && files.length > 1) continue;     // already summarized in an earlier visit
       try {
@@ -2378,12 +2415,12 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       if (pick.cancel){
         $('hubUp').hidden = true;
         st.className = 'loaded'; st.innerHTML = '<span style="color:var(--text-muted);' + sans + '">Nothing loaded. ' + (wasSample ? 'The sample is still showing' + (mine.length ? ', and your ' + mine.length + ' stored flights are unchanged' : '') : 'Your ' + mine.length + ' stored flight' + (mine.length === 1 ? ' is' : 's are') + ' unchanged') + '.</span>';
-        return;
+        return 'cancel';
       }
       added = pick.keep;
     }
     if (wasSample) await leaveSample();
-    if (pick.replace){ await dbClear(); FL = []; sessionFiles.clear(); files.forEach(f => sessionFiles.set(f.name, f)); }
+    if (pick.replace){ syncGen++; await dbClear(); FL = []; sessionFiles.clear(); files.forEach(f => sessionFiles.set(f.name, f)); }
     if (added.length){
       const tailT = pick.tail;
       added.forEach(r => { if (!r.tail && tailT) r.tail = tailT; });
@@ -2409,8 +2446,9 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       if (cur !== pick.tail){ $('setTail').value = pick.tail; readSettings(); faaLookup(); h += '<br><span style="color:var(--text-muted);' + sans + '">Tail number ' + (cur ? 'changed from ' + esc(cur) + ' to' : 'set to') + ' <b style="color:var(--text-primary)">' + esc(pick.tail) + '</b>' + (pick.tailFromLogs ? ' from the logs' : '') + ' (change it under Aircraft if that’s wrong).</span>'; }
     }
     st.className = 'loaded'; st.innerHTML = h;
-    if (failed.length) $('btnRetry').addEventListener('click', () => loadFiles(failed.map(x => x.f), opts));
+    if (failed.length && !opts.quiet) $('btnRetry').addEventListener('click', () => loadFiles(failed.map(x => x.f), opts));
     if (period == null) period = FL.length === 1 ? 'all' : '365';
+    if (opts.quiet) return { failed: failed.length };
     renderAll();
     // v0.9.13: if the new logs lack any listed data (a ✗ or n/N, not a ?), open "Data in the logs" and flash those rows
     if (added.some(f => f.airMin >= 5 && f.have && DATA_FIELDS.some(([k]) => !f.have[k]))) setTimeout(() => showDataFields(true), 80);
@@ -2437,50 +2475,62 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   }
   async function gunzipBytes(buf){ return new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
   async function dbDel(names){ try { const d = await idb(); await new Promise(res => { const tx = d.transaction(DB.store, 'readwrite'); const st = tx.objectStore(DB.store); names.forEach(n => st.delete(n)); tx.oncomplete = res; tx.onerror = res; }); } catch (e) {} }
-  async function loadFromHub(){
-    const st = $('loaded'), btn = $('btnHub');
-    const say = (t, warn) => { st.className = 'loaded' + (warn ? ' warn' : ''); st.innerHTML = t; };
-    btn.disabled = true;
+  // v0.10.0: the hub loads by itself. mode 'auto' (the app opened), 'check' (asked for), 'older' (older logs too, on a
+  // phone), 'others' (logs from another logger). The last 12 months first, then older logs back to History starts:
+  // by itself on a computer, on request on a phone or tablet (mobile data). Stopping or closing is safe: it goes on from there.
+  const HUB_PAUSE = 'g1000Debrief.hubPause.v1', HANDHELD = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+  let syncGen = 0, syncing = false, syncAt = 0;
+  const nLog = n => n.toLocaleString() + ' log' + (n === 1 ? '' : 's');
+  const link = (act, t) => '<button class="linkish" type="button" data-sync="' + act + '">' + t + '</button>';
+  function hubLine(card, short){ $('hubSync').innerHTML = card; syncTxt = short == null ? '' : short; subs(); }
+  $('hubSync').addEventListener('click', e => { const b = e.target.closest('[data-sync]'); if (!b) return; const a = b.dataset.sync; if (a === 'stop'){ syncGen++; return; } syncHub(a); });
+  const mbTxt = b => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
+  async function syncHub(mode){
+    if (syncing) return;
+    if (!hubSess()){ if (mode !== 'auto'){ fold('s1Sub', false); hubWho(); hubMsg('Sign in here (this window keeps its own sign-in). Your flights then load by themselves.'); $('hubCard').scrollIntoView({ block: 'center' }); $('hubEmail').focus({ preventScroll: true }); } return; }
+    let paused = false; try { if (mode === 'auto') paused = localStorage.getItem(HUB_PAUSE) === '1'; else localStorage.removeItem(HUB_PAUSE); } catch (e) {}
+    if (paused) return hubLine('Not loading by itself, because you cleared this device. ' + link('check', 'Load my flights from the hub'), 'hub loading is off');
+    syncing = true; const gen = syncGen, live = () => gen === syncGen;
+    const first = !(EXAMPLE ? 0 : FL.length);
+    hubLine('Checking the hub for new logs…', 'checking the hub…');
     try {
-      let cat;
-      try { cat = await (await hubCall('catalog')).json(); }
-      catch (e) { if (e.message === 'signin'){ try { localStorage.removeItem(HUB_SESS); } catch (x) {} hubWho(); say(''); hubMsg('Sign in here (this window keeps its own sign-in). Your flights then load by themselves.'); $('hubCard').scrollIntoView({ block: 'center' }); $('hubEmail').focus({ preventScroll: true }); return; } throw e; }
-      // v0.9.30: G1000 logs carry no tail number; the hub's airplane (its Savvy tail) names the logs of its main logger
+      const cat = await (await hubCall('catalog')).json();
+      if (!cat || !Array.isArray(cat.files)) throw new Error((cat && cat.error) || 'no list');
       if (!HUBME) await hubWho();   // v0.9.36: right after signing in, the hub's airplane may not be known yet
       const hubTail = HUBME && HUBME.savvy && HUBME.savvy.tail ? HUBME.savvy.tail.toUpperCase() : '';
-      const sysN = {}; (cat && Array.isArray(cat.files) ? cat.files : []).forEach(f => { if (f.sysId) sysN[f.sysId] = (sysN[f.sysId] || 0) + 1; });
-      const mainSys = (Object.entries(sysN).sort((a, b) => b[1] - a[1])[0] || [])[0] || '';
-      if (!cat || !Array.isArray(cat.files)) throw new Error((cat && cat.error) || 'no list');
-      const span = $('hubSpan').value;
-      const cut = span === 'all' ? '' : new Date(Date.now() - (+span) * 864e5).toISOString().slice(0, 10);
+      const key = f => f.sysId || f.airframe || f.kind || '', sysN = {};
+      cat.files.forEach(f => { sysN[key(f)] = (sysN[key(f)] || 0) + 1; });
+      const mainKey = (Object.entries(sysN).sort((a, b) => b[1] - a[1])[0] || [''])[0];
       let skip = new Set(); try { skip = new Set(JSON.parse(localStorage.getItem(HUB_SKIP)) || []); } catch (e) {}
       const mine = EXAMPLE ? (await dbAll()).filter(f => !f.example) : FL.filter(f => !f.example);
-      const haveNames = new Set(mine.filter(f => f.v >= 4).map(f => f.file));
+      // another airplane's flights are on this device: never replace them without being asked
+      const sameN = mine.filter(f => f.tail && hubTail ? f.tail === hubTail : (planeId(f) === mainKey || cat.files.some(c => c.name === f.file))).length;
+      const otherPlane = mine.length && sameN < mine.length / 2;
+      if (otherPlane && mode === 'auto') return hubLine('The flights on this device are from a different airplane than your hub’s' + (hubTail ? ' (' + esc(hubTail) + ')' : '') + '. ' + link('check', 'Load the hub’s flights'), 'not the hub’s airplane');
       // removed at the hub -> removed here (only flights that came from the hub)
-      const inHub = new Set(cat.files.map(f => f.name));
-      const gone = mine.filter(f => f.hub && !inHub.has(f.file)).map(f => f.file);
+      const inHub = new Set(cat.files.map(f => f.name)), gone = mine.filter(f => f.hub && !inHub.has(f.file)).map(f => f.file);
       if (gone.length){ await dbDel(gone); FL = FL.filter(f => !gone.includes(f.file)); }
       // v0.9.36: flights loaded earlier without a tail number take the hub's, when all of them are from its main logger
       const bare = mine.filter(f => !gone.includes(f.file));
-      if (hubTail && mainSys && !EXAMPLE && !$('setTail').value.trim() && bare.length && bare.every(f => !f.tail && f.sysId === mainSys)){
+      if (hubTail && mainKey && !EXAMPLE && !$('setTail').value.trim() && bare.length && bare.every(f => !f.tail && planeId(f) === mainKey)){
         bare.forEach(f => { f.tail = hubTail; }); await dbPut(bare);
-        $('setTail').value = hubTail; readSettings(); faaLookup(); $('settings').open = false; renderAll();
+        $('setTail').value = hubTail; readSettings(); faaLookup(); $('settings').open = $('s1Help').open = false;
       }
-      const st0 = f => f.startUtc || f.startLocal || '';
-      const todo = cat.files.filter(f => (!cut || st0(f).slice(0, 10) >= cut) && !haveNames.has(f.name) && !skip.has(f.h) && !skip.has('name:' + f.name))
-        .sort((a, b) => st0(a).localeCompare(st0(b)));
-      if (!todo.length){
-        say('Nothing new in the hub' + (span === 'all' ? '' : ' for that period') + '. ' + FL.filter(f => !f.example).length + ' flights stored on this device.' + (gone.length ? ' ' + gone.length + ' removed here because they were removed from the hub.' : ''));
-        if (gone.length) renderAll();
-        return;
-      }
+      const haveNames = new Set(mine.filter(f => f.v >= 4).map(f => f.file)), day = f => (f.startUtc || f.startLocal || '').slice(0, 10);
+      const hist = (EXAMPLE ? (USER_S || {}).histFrom : S.histFrom) || '', cut = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+      const want = cat.files.filter(f => !haveNames.has(f.name) && !skip.has(f.h) && !skip.has('name:' + f.name));
+      const odd = want.filter(f => key(f) !== mainKey && day(f) >= cut), main = want.filter(f => key(f) === mainKey);
+      const newest = (a, b) => day(b).localeCompare(day(a));
+      const recent = (mode === 'others' ? odd.concat(main.filter(f => day(f) >= cut)) : main.filter(f => day(f) >= cut)).sort(newest);
+      const older = main.filter(f => day(f) < cut && (!hist || day(f) >= hist)).sort(newest);
       let gTok = null;
       const driveBytes = async id => {
-        for (let k = 0; k < 2; k++){
+        for (let k = 0; k < 3; k++){
           if (!gTok || k) gTok = await (await hubCall('gtoken')).json();
           if (!gTok.access) throw new Error(gTok.error || 'Google Drive is not connected in the hub');
           const r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media', { headers: { Authorization: 'Bearer ' + gTok.access } });
           if (r.status === 401) continue;
+          if (r.status === 429 || r.status === 403 || r.status >= 500){ if (k < 2){ await new Promise(z => setTimeout(z, 2000 * (k + 1))); continue; } }
           if (!r.ok) throw new Error('Drive answered HTTP ' + r.status);
           return new Uint8Array(await r.arrayBuffer());
         }
@@ -2491,47 +2541,54 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
         if (f.driveId) return driveBytes(f.driveId);
         throw new Error('no copy in the hub or in Drive');
       };
-      const BATCH = 40, failedDl = [];
-      let got = 0, addedN = 0, outN = 0;
-      const startRecs = FL.filter(f => !f.example), startN = startRecs.length;
-      const startTail = (() => { const c = {}; startRecs.forEach(f => { if (f.tail) c[f.tail] = (c[f.tail] || 0) + 1; }); return (Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [])[0] || ''; })();
-      for (let i = 0; i < todo.length; i += BATCH){
-        const part = todo.slice(i, i + BATCH), files = [];
-        let next = 0;
-        const worker = async () => { while (next < part.length){ const f = part[next++];
-          try { const fl = new File([await fetchOne(f)], f.name, { type: 'text/csv' }); if (hubTail && mainSys && f.sysId === mainSys) fl._hint = hubTail; files.push(fl); got++; }
-          catch (e) { failedDl.push(f.name + ': ' + e.message); }
-          say('Downloading from the hub: ' + got + ' of ' + todo.length + '…'); } };
-        await Promise.all([worker(), worker(), worker()]);
-        if (!files.length) continue;
-        const before = new Set(FL.map(f => f.file));
-        await loadFiles(files, { fromHub: true });
-        if (/Nothing loaded/.test(st.textContent)) return;   // the airplane question was answered with Cancel
-        // mark what came in as from the hub; remember logs that weren't flights so they aren't fetched again
-        const now = new Map(FL.map(f => [f.file, f]));
-        const fromHub = files.map(x => now.get(x.name)).filter(r => r && !before.has(r.file) && !r.hub);
-        fromHub.forEach(r => { r.hub = true; });
-        addedN += fromHub.length;
-        if (fromHub.length) await dbPut(fromHub);
-        part.forEach(f => { if (!now.has(f.name) && files.some(x => x.name === f.name)) { skip.add(f.h); outN++; } });
-        try { localStorage.setItem(HUB_SKIP, JSON.stringify([...skip])); } catch (e) {}
+      const failedDl = []; let addedN = 0, cancelled = false;
+      const run = async (todo, label, show, quiet) => {
+        let got = 0;
+        for (let i = 0; i < todo.length && live() && failedDl.length < 20; i += 20){
+          const part = todo.slice(i, i + 20), files = []; let next = 0;
+          const worker = async () => { while (next < part.length && live()){ const f = part[next++];
+            try { const fl = new File([await fetchOne(f)], f.name, { type: 'text/csv' }); if (hubTail && key(f) === mainKey) fl._hint = hubTail; files.push(fl); }
+            catch (e) { if (e.message === 'signin') throw e; failedDl.push(f.name + ': ' + e.message); }
+            got++; hubLine(label + ': ' + got.toLocaleString() + ' of ' + todo.length.toLocaleString() + ' · ' + link('stop', 'Stop'), label.toLowerCase() + ' ' + got.toLocaleString() + ' of ' + todo.length.toLocaleString()); } };
+          await Promise.all([worker(), worker(), worker()]);
+          if (!live() || !files.length) continue;
+          const before = new Set(FL.filter(f => !f.example).map(f => f.file));
+          const res = await inTurn(() => live() ? loadFiles(files, { fromHub: true, quiet }) : 'cancel');
+          if (res === 'cancel'){ cancelled = true; return; }
+          // mark what came in as from the hub; remember logs that weren't flights so they aren't fetched again
+          const now = new Map(FL.map(f => [f.file, f])), fromHub = files.map(x => now.get(x.name)).filter(r => r && !before.has(r.file) && !r.hub);
+          fromHub.forEach(r => { r.hub = true; }); addedN += fromHub.length; if (fromHub.length) await dbPut(fromHub);
+          part.forEach(f => { if (!now.has(f.name) && files.some(x => x.name === f.name)) skip.add(f.h); });
+          try { localStorage.setItem(HUB_SKIP, JSON.stringify([...skip])); } catch (e) {}
+          if (show) renderAll(); else nowShow();
+        }
+      };
+      const ask = mode === 'others' || otherPlane;   // these may need the "which airplane?" question, so not quietly
+      await run(recent, first ? 'Loading your last 12 months' : 'Getting new logs', true, !ask);
+      if (ask) $('loaded').textContent = '';
+      if (first && live() && !cancelled && FL.some(f => !f.example)) fold('s1Sub', true);
+      let left = older;
+      if (live() && !cancelled && older.length && (!HANDHELD || mode === 'older')){
+        await run(older, 'Getting older logs', false, true);
+        left = older.filter(f => !skip.has(f.h) && !FL.some(x => x.file === f.name));
       }
-      // one summary for the whole run (loadFiles' own line describes only the last batch)
-      const total = FL.filter(f => !f.example).length;
-      let h = '<span style="color:var(--teal)">From the hub: ' + got + ' log' + (got === 1 ? '' : 's') + ' downloaded, ' + addedN + ' flight' + (addedN === 1 ? '' : 's') + ' added. ' + total + ' flights stored on this device' + (() => {
-        if (!startN) return '';
-        const left = new Set(FL.map(f => f.file));
-        return startRecs.some(f => left.has(f.file)) ? ' (' + startN + ' before)' : ', replacing the ' + startN + ' flight' + (startN === 1 ? '' : 's') + (startTail ? ' of ' + esc(startTail) : ' stored before');
-      })() + '.</span>';
-      if (outN) h += '<br><span style="color:var(--text-muted)">' + outN + ' logs left out: ground runs, avionics-only power-ups, fragments under 5 minutes in the air, or flights already stored under another file name. They won’t be downloaded again.</span>';
-      if (gone.length) h += '<br><span style="color:var(--text-muted)">' + gone.length + ' removed here because they were removed from the hub.</span>';
-      if (failedDl.length) h += '<br><span style="color:var(--amber)">' + failedDl.length + ' couldn’t be downloaded, e.g. ' + esc(failedDl[0]) + '. Press Load from the hub again to retry.</span>';
-      st.className = 'loaded'; st.innerHTML = h;
+      if (addedN || gone.length || bare.length) renderAll();
+      const stopped = !live() && syncGen !== gen;
+      const at = new Date(); syncAt = Date.now();
+      const time = String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0');
+      let h = failedDl.length ? '<span class="amb">' + nLog(failedDl.length) + ' couldn’t be downloaded, e.g. ' + esc(failedDl[0]) + '.</span> ' + link('check', 'Try again')
+        : stopped || cancelled ? 'Stopped. ' + link('check', 'Go on')
+        : '<span class="ok">Up to date</span>, checked ' + time + '. Loads by itself when you open the app. ' + link('check', 'Check now');
+      if (left.length && !failedDl.length && !stopped && !cancelled) h += '<br>' + left.length.toLocaleString() + ' older logs (' + mbTxt(left.reduce((n, f) => n + (f.size || 0), 0)) + ' to download) are still in the hub. ' + link('older', 'Load them too');
+      if (odd.length && mode !== 'others') h += '<br><span class="amb">' + nLog(odd.length) + ' from another logger left out.</span> ' + link('others', 'Add');
+      hubLine(h, failedDl.length ? '<span class="amb">' + failedDl.length + ' hub logs didn’t load</span>' : stopped || cancelled ? 'hub loading stopped' : odd.length && mode !== 'others' ? '<span class="amb">' + nLog(odd.length) + ' from another logger left out</span>' : left.length ? 'last 12 months from the hub' : 'hub up to date');
     } catch (e) {
-      say('The hub didn’t answer: ' + esc(e.message || String(e)), true);
-    } finally { btn.disabled = false; }
+      if (e.message === 'signin'){ try { localStorage.removeItem(HUB_SESS); } catch (x) {} hubLine('', 'signed out of the hub'); hubWho(); hubMsg('Your sign-in here has ended. Sign in again and your flights load by themselves.', true); }
+      else hubLine('<span class="amb">The hub didn’t answer: ' + esc(e.message || String(e)) + '.</span> ' + link('check', 'Try again'), '<span class="amb">couldn’t reach the hub</span>');
+    } finally { syncing = false; }
   }
-  $('btnHub').addEventListener('click', loadFromHub);
+  // back in view after half an hour or more: look for new logs again
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && syncAt && Date.now() - syncAt > 18e5) syncHub('auto'); });
   // v0.9.33: under the Control Panel's address this app has its own storage and starts empty. Until flights are loaded here
   // (or the note is hidden), say where the earlier ones are.
   const MVKEY = 'g1000Debrief.moveNote.v1';
@@ -2542,12 +2599,12 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   }
   $('mvOld').href = window.APP_ORIGIN + '/';
   $('mvX').addEventListener('click', () => { try { localStorage.setItem(MVKEY, '1'); } catch (e) {} moveNote(); });
-  $('mvHub').addEventListener('click', () => { $('hubSpan').value = 'all'; $('hubCard').scrollIntoView({ block: 'center' }); loadFromHub(); });
+  $('mvHub').addEventListener('click', () => { $('hubCard').scrollIntoView({ block: 'center' }); syncHub('check'); });
   // who is signed in to the hub, and what it holds (one line under the hub row)
   let HUBME = null;
   const hubSess = () => { try { return localStorage.getItem(HUB_SESS) || ''; } catch (e) { return ''; } };
   const hubMsg = (t, warn) => { $('hubMsg').className = 'hub-msg' + (warn ? ' warn' : ''); $('hubMsg').textContent = t || ''; };
-  // the card shows one of two faces: the sign-in form, or the drop box and Load from the hub
+  // the card shows one of two faces: the sign-in form, or the drop box and the hub status
   function hubFace(on){
     $('hubSignin').hidden = on; $('hubIn').hidden = $('hubLinks').hidden = !on;
     $('hubTag').textContent = on ? 'Signed in' : 'Email sign-in'; $('hubCard').classList.toggle('in', on);
@@ -2567,8 +2624,8 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       el.innerHTML = esc(u.email || '') + ' · ' + (u.stored || 0).toLocaleString() + ' logs · ' + (svc.length ? 'sends new logs to ' + svc.join(', ') : 'open the hub to connect Savvy, FlySto or Google Drive');
     } catch (e) { el.textContent = 'Couldn’t reach the hub just now.'; }
   }
-  $('hubWhoOut').addEventListener('click', async () => { const s = hubSess(); try { localStorage.removeItem(HUB_SESS); } catch (e) {} $('hubUp').hidden = true; $('hubCode').value = ''; $('hubCodeRow').hidden = true; hubMsg(''); hubWho(); try { await fetch(HUB + '?op=signout', { method: 'POST', headers: { 'X-Session': s } }); } catch (e) {} });
-  $('hubHow').addEventListener('click', () => { $('hubAbout').open = true; $('hubAbout').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  $('hubWhoOut').addEventListener('click', async () => { const s = hubSess(); syncGen++; hubLine('', ''); try { localStorage.removeItem(HUB_SESS); } catch (e) {} $('hubUp').hidden = true; $('hubCode').value = ''; $('hubCodeRow').hidden = true; hubMsg(''); hubWho(); try { await fetch(HUB + '?op=signout', { method: 'POST', headers: { 'X-Session': s } }); } catch (e) {} });
+  $('hubHow').addEventListener('click', () => { $('s1Help').open = $('hubAbout').open = true; $('hubAbout').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
   hubWho();
   // send logs picked here to the hub, one at a time, gzipped; the hub skips what it has (same content or same flight)
   // and passes new logs on to Savvy, FlySto and Google Drive as connected there
@@ -2640,7 +2697,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     finally { hubChecking = false; }
   }
   const hubPost = async (op, body) => { const r = await fetch(HUB + '?op=' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; };
-  const hubDone = sess => { try { localStorage.setItem(HUB_SESS, sess); } catch (e) {} hubStop(); hubPd(null); hubMsg(''); $('hubCodeRow').hidden = true; $('hubCode').value = ''; $('loaded').className = 'loaded'; $('loaded').textContent = 'Signed in to the hub. Loading…'; hubWho(); loadFromHub(); };
+  const hubDone = sess => { try { localStorage.setItem(HUB_SESS, sess); } catch (e) {} hubStop(); hubPd(null); hubMsg(''); $('hubCodeRow').hidden = true; $('hubCode').value = ''; $('loaded').textContent = ''; hubWho(); syncHub('check'); };
   $('hubSend').addEventListener('click', async () => {
     const email = $('hubEmail').value.trim(); if (!email) return;
     try { const j = await hubPost('signin', { email, from: 'calibrating' }); if (j.rid) { hubPd({ rid: j.rid, email, exp: Date.now() + (j.minutes || 30) * 60e3 }); hubStart(); } $('hubCodeRow').hidden = false; $('hubCode').focus();
@@ -2658,7 +2715,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     if (!m) return;
     history.replaceState(null, '', location.pathname + location.search);
     try { const j = await hubPost('verify', { id: m[1], lt: m[2] }); try { localStorage.setItem(HUB_SESS, j.session); } catch (e) {}
-      $('loaded').className = 'loaded'; $('loaded').textContent = 'Signed in to the Flight Log Hub. The window where you asked has signed itself in too; you can close this one, or press Load from the hub here.'; hubWho(); }
+      $('loaded').className = 'loaded'; $('loaded').textContent = 'Signed in to the Flight Log Hub. The window where you asked has signed itself in too; you can close this one. Your flights are loading here too.'; hubWho(); syncHub('check'); }
     catch (e) { hubMsg(e.message, true); }
   })();
   $('hubEmail').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('hubSend').click(); } });
@@ -2672,7 +2729,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   const freshPick = id => $(id).addEventListener('click', () => { $(id).value = ''; });
   ['file', 'fileHub', 'planFile'].forEach(freshPick);
   // on a phone the status line can be below the screen: bring it into view when a load starts
-  const addLogs = (fs, opts) => { if (!fs.length) return; $('loaded').className = 'loaded'; $('loaded').textContent = 'Reading…'; try { $('loaded').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} return loadFiles(fs, opts); };
+  const addLogs = (fs, opts) => { if (!fs.length) return; $('loaded').className = 'loaded'; $('loaded').textContent = 'Reading…'; try { $('loaded').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} return inTurn(() => loadFiles(fs, opts)); };
   $('file').addEventListener('change', e => { addLogs(Array.from(e.target.files)); });
   $('fileHub').addEventListener('change', e => { addLogs(Array.from(e.target.files), { toHub: true }); });
   const wireDrop = (el, fn) => {
@@ -2776,7 +2833,19 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     return true;
   }
   // ---------- controls ----------
-  document.querySelectorAll('#period button').forEach(b => b.addEventListener('click', () => { period = b.dataset.p; fromDate = toDate = ''; $('from').value = $('to').value = ''; renderAll(); }));
+  document.querySelectorAll('#period button[data-p]').forEach(b => b.addEventListener('click', () => { customOpen = false; period = b.dataset.p; fromDate = toDate = ''; $('from').value = $('to').value = ''; renderAll(); }));
+  $('btnCustom').addEventListener('click', () => { customOpen = !customOpen || !!(fromDate || toDate); $('customRow').hidden = !customOpen; $('btnCustom').setAttribute('aria-expanded', String(customOpen)); });
+  // the calendar beside each typed date: the browser's own picker, written back as dd-mmm-yyyy
+  document.querySelectorAll('.datef').forEach(w => { const t = w.querySelector('.fld'), d = w.querySelector('input[type=date]');
+    const seed = () => { const v = parseDay(t.value); d.value = v || ''; };
+    d.addEventListener('pointerdown', seed);
+    d.addEventListener('click', () => { try { d.showPicker(); } catch (e) {} });
+    d.addEventListener('change', () => { t.value = d.value ? fmtDate(d.value) : ''; t.dispatchEvent(new Event('change')); });
+  });
+  $('histFrom').addEventListener('change', () => {
+    const d = parseDay($('histFrom').value); $('histFrom').classList.toggle('bad', d === null); if (d === null) return;
+    S.histFrom = d; $('histFrom').value = d ? fmtDate(d) : ''; readSettings(); renderAll(); if (!EXAMPLE) syncHub('auto');
+  });
   ['from', 'to'].forEach(id => $(id).addEventListener('change', () => {
     const d = parseDay($(id).value); $(id).classList.toggle('bad', d === null);
     if (d === null){ $('rangeNote').textContent = 'type a date like 01-Dec-2025'; return; }
@@ -2818,7 +2887,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     EXAMPLE = true;
     S = Object.assign({}, DEFAULTS, SAMPLE.settings, { sv: 2 });
     FL = SAMPLE.flights.map(f => Object.assign({ example: true }, f)); PLANS = SAMPLE.plans; REF = [];
-    period = 'all'; fromDate = SAMPLE.recentFrom || ''; toDate = ''; $('rangeNote').textContent = '';
+    period = '365'; fromDate = toDate = ''; customOpen = false; $('rangeNote').textContent = '';
     $('daIn').value = ''; $('showDots').checked = true; $('lightPng').checked = false;   // chart controls back to their defaults   // the sample is 12 months; show all of it
     showSettings();
     $('planStatus').className = 'loaded'; $('planStatus').textContent = PLANS.length + ' sample plans (' + SAMPLE.aircraft.tail + ', saved ForeFlight Flights with planned distance and cruise TAS). Its ForeFlight performance profile applies these biases to the POH numbers: cruise speed +5%, cruise fuel flow −3%.';
@@ -2828,7 +2897,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   }
   async function leaveSample(){
     if (!EXAMPLE) return;
-    EXAMPLE = false; S = USER_S || S; USER_S = null; showSettings();
+    EXAMPLE = false; customOpen = false; S = USER_S || S; USER_S = null; showSettings();
     $('planStatus').textContent = ''; $('faaOut').textContent = '';
     showBanner();
     loadUI(); await restore();
@@ -2837,12 +2906,13 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   function showBanner(){
     const el = $('sampleBanner');
     el.classList.toggle('hidden', !EXAMPLE);
-    if (EXAMPLE) el.innerHTML = '<b>Sample data:</b> ' + esc(SAMPLE.aircraft.tail) + ', a ' + esc(SAMPLE.aircraft.name.replace(/^Diamond Aircraft /, 'Diamond ')) + ' (' + esc(SAMPLE.aircraft.engine) + '), its last 12 months of flights and ForeFlight plans, plus earlier flights with a GAMI sweep (since 2021). To use your own: load your logs in step 1, then your ForeFlight plans in step 3 (optional, for step 4). Loading any of them replaces the sample; nothing of yours is changed. <button type="button" id="btnLeaveSample">Hide the sample</button>';
+    if (EXAMPLE) el.innerHTML = '<b>Sample data:</b> ' + esc(SAMPLE.aircraft.tail) + ', a ' + esc(SAMPLE.aircraft.name.replace(/^Diamond Aircraft /, 'Diamond ')) + ' (' + esc(SAMPLE.aircraft.engine) + '), its last 12 months of flights and plans. To use your own, load your logs in step 1; that replaces the sample. <button type="button" id="btnLeaveSample">Hide the sample</button>';
     if (EXAMPLE) $('btnLeaveSample').addEventListener('click', () => { try { localStorage.setItem(SOFF, '1'); } catch (e) {} leaveSample(); });
   }
-  $('btnExample').addEventListener('click', () => { try { localStorage.removeItem(SOFF); } catch (e) {} enterSample(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  $('btnExample').addEventListener('click', () => { syncGen++; try { localStorage.removeItem(SOFF); } catch (e) {} enterSample(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   $('btnForget').addEventListener('click', async () => {
     if (!confirm('Forget everything this app has stored in this browser: your flights (log summaries) and ForeFlight plans? Your settings stay. Your log and plan files themselves aren’t touched, and neither is anything in your Flight Log Hub.')) return;
+    syncGen++; if (hubSess()) try { localStorage.setItem(HUB_PAUSE, '1'); } catch (e) {}
     await dbClear(); FL = []; PLANS = []; REF = []; sessionFiles.clear(); if (EXAMPLE){ EXAMPLE = false; S = USER_S || S; USER_S = null; showSettings(); showBanner(); }
     try { localStorage.removeItem(PKEY); localStorage.removeItem(RKEY); } catch (e) {}
     $('planStatus').textContent = '';
@@ -2859,7 +2929,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     const fix = mine.filter(f => f.tail !== t); if (!fix.length) return;
     fix.forEach(f => { f.tail = t; }); await dbPut(fix); renderAll();
   });
-  $('btnDefaults').addEventListener('click', () => { const t = S.tail; S = Object.assign({}, DEFAULTS, { tail: t }); showSettings(); readSettings(); renderAll(); });
+  $('btnDefaults').addEventListener('click', () => { const t = S.tail; S = Object.assign({}, DEFAULTS, { tail: t, histFrom: S.histFrom || '' }); showSettings(); readSettings(); renderAll(); });
   let rz = 0, lastW = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rz); rz = setTimeout(renderAll, 150); });
 
   // ---------- FAA registry lookup (hosted app's own function; aircraft and engine only) ----------
@@ -2884,7 +2954,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   async function faaLookup(force){
     const out = $('faaOut'), n = $('setTail').value.trim().toUpperCase();
     if (!n || n !== faaFor) acSum(n);
-    if (!n){ if (!EXAMPLE && FL.length) $('settings').open = true; out.textContent = ''; faaFor = null; return; }
+    if (!n){ if (!EXAMPLE && FL.length) $('s1Help').open = $('settings').open = true; out.textContent = ''; faaFor = null; return; }
     if (n === faaFor && !force) return;
     faaFor = n;
     try { const c = JSON.parse(localStorage.getItem(FKEY)); if (c && c.n === n && c.d){ out.textContent = faaText(c.d); acSum(n, c.d); return; } } catch (e) {}
@@ -2913,7 +2983,9 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     loadUI();
     await restore();
     let off = false; try { off = localStorage.getItem(SOFF) === '1'; } catch (e) {}
-    if (!FL.length && !PLANS.length && !off){ enterSample(); return; }
+    if (!FL.length && !PLANS.length && !off){ enterSample(); syncHub('auto'); return; }
+    if (FL.length) fold('s1Sub', true); if (PLANS.length) fold('s2Sub', true);
+    syncHub('auto');
     { const old = FL.filter(f => !(f.v >= 4)).length; if (old){ $('loaded').className = 'loaded warn'; $('loaded').textContent = old + ' of your stored flights were stored by an earlier version: choose their logs again for the exact headwind/tailwind split.'; } }
   })();
 
