@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Flight Log Hub: Privacy Policy</title>
+<style>
+html{ background:#10141a; color-scheme:dark; }
+body{ margin:0 auto; max-width:720px; padding:max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background:#10141a; color:#e7e4dc; font:15px/1.6 'IBM Plex Sans', -apple-system, system-ui, sans-serif; }
+h1{ font-size:20px; margin:10px 0 2px; } h2{ font-size:16px; margin:24px 0 4px; color:#f5a623; } p, li{ margin:6px 0; } ul{ padding-left:20px; } a{ color:#3fa7a0; } .d{ color:#8b93a1; font-size:13px; }
+</style>
+</head>
+<body>
+<a href="./">‹ Flight Log Hub</a>
+<h1>Flight Log Hub: Privacy Policy</h1>
+<p class="d">Effective 21-Dec-2026. Flight Log Hub is a free GeezerGeek Pilot app run by Wayne McClelland.</p>
+
+<h2>What the hub does</h2>
+<p>You give it engine and flight data logs from your airplane. It keeps a list of them, skips repeats, and sends new ones to the services you choose to connect: SavvyAviation, FlySto and your own Google Drive. Calibrating your Plan to Actual Flight Data, a companion app, can load them back for you.</p>
+
+<h2>What it stores</h2>
+<ul>
+<li>Your email address, used to sign you in, and a scrambled record of your sign-ins.</li>
+<li>The logs you add, and details read from them: file name, size, date and time, airframe type and logger ID. Logs can include GPS positions. Logs added with Bulk load are listed in the hub, but their contents are kept only in your Google Drive.</li>
+<li>A record of where each log was sent.</li>
+<li>Access keys for the services you connect, encrypted.</li>
+</ul>
+<p>The hub's data is kept on Netlify, which hosts the app. Sign-in emails are sent through Resend.</p>
+
+<h2>Google Drive</h2>
+<ul>
+<li><b>Access:</b> if you connect Google Drive, the hub asks for one permission, "drive.file". It covers only files the hub creates or that you open with it. The hub can't see anything else in your Drive.</li>
+<li><b>Use:</b> the hub creates a "Flight Log Hub" folder, saves copies of your logs there, reads those copies back when you ask for them, and deletes a copy when you remove that log from the hub. It does nothing else with your Drive.</li>
+<li><b>Storage:</b> the hub keeps an encrypted Google access key, the folder's link, and the ID of each file it saved.</li>
+<li><b>Sharing:</b> information received from Google isn't sold, used for advertising, used to train AI models, or given to anyone else, apart from Netlify storing it as the app's host.</li>
+</ul>
+<p>The hub's use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+<h2>Sharing</h2>
+<p>Logs go only to the services you connect, and those services' own privacy policies apply there. Your data isn't sold or used for advertising. Wayne, who runs the app, may look at stored data only to fix a problem or answer a request from you, or where the law requires it.</p>
+
+<h2>Keeping and deleting your data</h2>
+<ul>
+<li>Data stays until you delete it.</li>
+<li><b>Remove</b>, beside a log, deletes it from the hub, along with its copy in your Google Drive while Drive is connected.</li>
+<li><b>Disconnect</b>, in the Google Drive section, deletes the hub's Google access key. Files already in your Drive stay there.</li>
+<li><b>Delete account and stored logs</b> deletes your account, logs, records and access keys from the hub. Files in your Google Drive, SavvyAviation and FlySto stay there until you delete them.</li>
+<li>You can also end the hub's Google access in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Google Account's connections</a>.</li>
+</ul>
+
+<h2>Changes and questions</h2>
+<p>If this policy changes, the new version and its date will be posted here. A change in how Google information is used will also be shown in the hub before it takes effect. Questions or requests: <a href="mailto:waynemcc@wamware.com">waynemcc@wamware.com</a>.</p>
+</body>
+</html>
