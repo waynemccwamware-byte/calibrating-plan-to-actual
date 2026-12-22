@@ -247,7 +247,7 @@ export async function flystoSend(token, name, bytes) {
 export const SAVVY_FINAL = new Set(['success', 'duplication', 'flight_duplication', 'partial', 'failure', 'timeout', 'file_not_found', 'unable_to_compute_hash']);
 
 // ---------------------------------------------------------------- Google Drive (each user's own Drive, scope drive.file)
-// Google Cloud project geezergeek-flight-log-hub (05-Dec-2026), consent screen in Testing, Web client below.
+// Google Cloud project geezergeek-flight-log-hub (05-Dec-2026), consent screen In production since 21-Dec-2026 (in Testing, Google ends the permission after 7 days), Web client below.
 // The page gets an authorization code with Google Identity Services (initCodeClient, popup); the server trades it for a
 // refresh token (sealed with HUB_KEY) using GOOGLE_CLIENT_SECRET. drive.file only reaches files this app creates.
 export const GOOGLE_CLIENT_ID = '1025137370531-vj3rj80nf6ue6ifvf2u2pt9bc52apu1s.apps.googleusercontent.com';

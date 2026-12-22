@@ -35,7 +35,7 @@ iPhone Shortcuts.
   FlySto doesn't skip repeats, so on connecting, stored logs dated up to FlySto's latest flight count as already there,
   and later uploads on or before that day are not sent ("Send stored logs to FlySto" sends any that were missed).
 - Google Drive (v0.5): each user's own Drive, scope `drive.file` only (Google: "Recommended, Non-sensitive"). Cloud
-  project `geezergeek-flight-log-hub`, consent screen in Testing (test user waynemcc.wamware@gmail.com), Web client
+  project `geezergeek-flight-log-hub`, consent screen In production since 21-Dec-2026 (in Testing, Google ends the permission after 7 days), Web client
   for https://calibrating-plan-to-actual.netlify.app only (previews can't connect Drive). The page gets a code with
   Google Identity Services (accounts.google.com/gsi/client, popup); `gconnect` trades it for a refresh token sealed
   with `HUB_KEY` (env `GOOGLE_CLIENT_SECRET`). New uploads are copied to the "Flight Log Hub" Drive folder by the server.
