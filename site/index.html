@@ -138,7 +138,11 @@
   button.linkish{ background:none; border:0; padding:0; color:var(--teal); cursor:pointer; font:inherit; }
   button.linkish:hover{ color:var(--amber); }
   /* v0.9.35: step 1's two cards */
-  .src-cards{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin-top:6px; }
+  .src-cards{ display:grid; grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr); gap:6px; margin-top:6px; }
+  .src-or{ position:relative; display:flex; align-items:center; justify-content:center; }
+  .src-or::before{ content:''; position:absolute; left:50%; top:0; bottom:0; border-left:1px solid var(--bezel-hi); }
+  .src-or span{ position:relative; background:var(--bg-panel); padding:5px 0; font-size:13.5px; font-weight:600; color:var(--text-primary); }
+  .src-head .opt{ font-size:12px; font-weight:600; color:var(--amber); border:1px solid var(--amber-dim); border-radius:5px; padding:1px 7px; }
   .src-card{ background:#151b23; border:1px solid var(--bezel-hi); border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; min-width:0; }
   .src-card.in{ border-color:var(--teal); }
   .src-cards:has(.src-card.in) #drop:not(.over){ border-color:var(--bezel-hi); background:none; }   /* signed in: the hub's box leads */
@@ -165,6 +169,8 @@
   @media (hover:none) and (pointer:coarse){ .can-drop{ display:none; } }
   @media (max-width:760px){
     .src-cards{ grid-template-columns:minmax(0,1fr); }
+    .src-or::before{ left:0; right:0; top:50%; bottom:auto; border-left:0; border-top:1px solid var(--bezel-hi); }
+    .src-or span{ padding:0 12px; }
     .now-row{ flex-direction:column; align-items:stretch; }
     .now-btns .btn{ flex:1 1 0; padding:8px 4px; min-height:44px; }
   }
@@ -598,10 +604,10 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     <section class="step">
       <div class="step-num">1</div>
       <div class="step-body">
-        <h2>Load flight logs <span class="step-sub" id="s1Sub">Pick either one; you can add the hub later.</span></h2>
+        <h2>Load flight logs <span class="step-sub" id="s1Sub">Two ways to do it. Pick A or B.</span></h2>
         <div class="src-cards">
           <div class="src-card">
-            <div class="src-head"><h3>This device only</h3><span class="tag">No sign-in</span></div>
+            <div class="src-head"><span class="opt">Option A</span><h3>This device only</h3><span class="tag">No sign-in</span></div>
             <p class="hint" id="devHint"></p>
             <label class="drop key" id="drop">
               <input type="file" id="file" accept=".csv,text/csv,.log,.zip,application/zip" multiple>
@@ -609,8 +615,9 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
               <span class="sub">Files<span class="can-drop">, a whole folder</span> or a .zip</span>
             </label>
           </div>
+          <div class="src-or" aria-hidden="true"><span>or</span></div>
           <div class="src-card" id="hubCard">
-            <div class="src-head"><h3>Flight Log Hub</h3><span class="tag" id="hubTag">Email sign-in</span>
+            <div class="src-head"><span class="opt">Option B</span><h3>Flight Log Hub</h3><span class="tag" id="hubTag">Email sign-in</span>
               <span class="src-links" id="hubLinks" hidden><a href="hub/">Open the hub</a> · <button class="linkish" type="button" id="hubWhoOut">Sign out</button></span></div>
             <div id="hubSignin">
               <p class="hint">Add each log once and see your flights on all your devices. The hub can also send new logs to Savvy and FlySto, and keep the originals in your Google Drive.</p>
@@ -650,7 +657,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
           <div class="now"><b>Now showing:</b> <span id="nowShow"></span></div>
           <div class="now-btns">
             <button class="btn" id="btnExample" type="button">Reload sample datasets</button>
-            <button class="btn" id="btnForget" type="button">Forget my stored data</button>
+            <button class="btn" id="btnForget" type="button">Forget data on this device</button>
           </div>
         </div>
         <details class="settings" id="settings">
@@ -2535,7 +2542,6 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   function hubFace(on){
     $('hubSignin').hidden = on; $('hubIn').hidden = $('hubLinks').hidden = !on;
     $('hubTag').textContent = on ? 'Signed in' : 'Email sign-in'; $('hubCard').classList.toggle('in', on);
-    $('s1Sub').hidden = on;
     $('devHint').textContent = on ? 'Logs added here are not sent to your hub. Flight summaries stay in this browser.' : 'Your logs are read here and never uploaded. Flight summaries stay in this browser, so next time you add only the new logs.';
   }
   async function hubWho(){
@@ -2827,7 +2833,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   }
   $('btnExample').addEventListener('click', () => { try { localStorage.removeItem(SOFF); } catch (e) {} enterSample(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   $('btnForget').addEventListener('click', async () => {
-    if (!confirm('Forget everything this app has stored in this browser: your flights (log summaries) and ForeFlight plans? Your settings stay. Your log and plan files themselves aren’t touched.')) return;
+    if (!confirm('Forget everything this app has stored in this browser: your flights (log summaries) and ForeFlight plans? Your settings stay. Your log and plan files themselves aren’t touched, and neither is anything in your Flight Log Hub.')) return;
     await dbClear(); FL = []; PLANS = []; REF = []; sessionFiles.clear(); if (EXAMPLE){ EXAMPLE = false; S = USER_S || S; USER_S = null; showSettings(); showBanner(); }
     try { localStorage.removeItem(PKEY); localStorage.removeItem(RKEY); } catch (e) {}
     $('planStatus').textContent = '';
