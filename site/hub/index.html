@@ -94,7 +94,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
   <p class="back"><a href="../">‹ Calibrating your Plan to Actual Flight Data</a></p>
   <div class="title-row">
     <h1>Flight Log Hub</h1>
-    <span class="ver mono">v0.7.7</span>
+    <span class="ver mono">v0.7.8</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Drop your G1000 data logs here once. The hub keeps every log as your own archive, skips ones it already has, and sends the new ones on to <a href="https://apps.savvyaviation.com/flights/" target="_blank" rel="noopener">SavvyAviation ↗</a> and <a href="https://www.flysto.net/logs" target="_blank" rel="noopener">FlySto ↗</a>, with a copy of every log in your own Google Drive. Calibrating comes next.</p>
 
@@ -186,6 +186,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
         <div class="row">
           <span class="lbl" id="driveInfo"></span>
           <span style="flex:1"></span>
+          <button class="btn" id="driveAgain">Connect again</button>
           <button class="btn" id="driveRemove">Disconnect</button>
         </div>
         <p class="hint" style="margin-top:8px"><b>Bulk load an archive</b> (once, for a big back-catalog such as a folder of old logs): each file is read on this device, skipped if the hub already has it, copied straight to your Drive and added to the hub's list. Savvy and FlySto are not sent these. You can stop and start again; it carries on where it stopped.</p>
@@ -227,7 +228,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     </section>
   </div>
 
-  <p class="fine">v0.7.7 (07-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
+  <p class="fine">v0.7.8 (21-Dec-2026). Still to come: footer, ‹ All Apps › row and the Mac / iPhone Shortcuts. The raw logs are stored for your account only and deleted with it.</p>
 </div>
 
 <script>
@@ -285,6 +286,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     // v0.7: on opening, the set-up cards that are done fold to their heading, so Add logs is what shows
     if (!foldedOnce){ foldedOnce = true;
       fold('acct', true); fold('savvyCard', !!(me.savvy && me.savvy.set && me.savvy.tail)); fold('flystoCard', !!(me.flysto && me.flysto.set)); fold('driveCard', !!(me.gdrive && me.gdrive.set)); }
+    checkDrive();
   }
   let foldedOnce = false;
   function fold(id, on){ $(id).classList.toggle('folded', on); $(id).querySelector('.step-head').setAttribute('aria-expanded', String(!on));
@@ -404,6 +406,17 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
     $('driveSub').textContent = d.set ? 'connected' : 'not connected';
     if (d.set) $('driveInfo').innerHTML = 'New logs are copied to ' + (d.link ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener">' + esc(d.folder || 'Flight Log Hub') + '</a>' : esc(d.folder || 'Flight Log Hub')) + ' in your Google Drive.';
   }
+  // v0.7.8 (21-Dec-2026): Google can end the Drive permission (after 7 days while the Google project is in Testing). Say so
+  // here instead of "connected", and offer Connect again, which keeps the same Drive folder (Disconnect would start a new one).
+  async function checkDrive(){
+    if (!(me && me.gdrive && me.gdrive.set)) return;
+    try { await call('gtoken'); } catch (e) {
+      if (!/connect Drive again/.test(e.message)) return;
+      $('driveSub').textContent = 'access has ended: connect again'; $('driveAgain').classList.add('primary'); fold('driveCard', false);
+      msg('driveMsg', 'Google ended the hub\u2019s access to your Drive. Your files there are safe. Press Connect again and pick the same Google account.', 'err');
+    }
+  }
+  $('driveAgain').onclick = () => $('driveConnect').onclick();
   $('driveConnect').onclick = () => {
     if (!(window.google && google.accounts && google.accounts.oauth2)) { msg('driveMsg', "Google's sign-in didn't load. Reload the page and try again.", 'err'); return; }
     const client = google.accounts.oauth2.initCodeClient({
@@ -411,7 +424,7 @@ td.file{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--t
       callback: async resp => {
         if (!resp || !resp.code) { msg('driveMsg', 'Google sign-in was cancelled.', 'err'); return; }
         msg('driveMsg', 'Connecting…');
-        try { const u = await call('gconnect', { json: { code: resp.code }, headers: { 'X-Requested-With': 'XmlHttpRequest' } }); me.gdrive = u.gdrive; paintDrive(); msg('driveMsg', 'Google Drive connected; the "Flight Log Hub" folder is ready.', 'ok'); loadFiles(); }
+        try { const u = await call('gconnect', { json: { code: resp.code }, headers: { 'X-Requested-With': 'XmlHttpRequest' } }); me.gdrive = u.gdrive; paintDrive(); $('driveAgain').classList.remove('primary'); msg('driveMsg', 'Google Drive connected; the "Flight Log Hub" folder is ready.', 'ok'); loadFiles(); }
         catch (e) { msg('driveMsg', e.message, 'err'); }
       },
       error_callback: e => msg('driveMsg', 'Google sign-in did not finish' + (e && e.type ? ' (' + e.type + ')' : '') + '.', 'err'),
