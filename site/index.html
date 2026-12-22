@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Calibrating your Plan to Actual Flight Data v0.9.36 (22-Dec-2026, Wayne): the tail number is filled in from the hub every time (right after signing in, the load could start before the hub had said which airplane it is); flights already loaded without one get it on the next Load from the hub. The hub period list fits its box. Both boxes say Add log files; the line under each says where they are kept. -->
+<!-- Calibrating your Plan to Actual Flight Data v0.9.36 (22-Dec-2026, Wayne): the tail number is filled in from the hub every time (right after signing in, the load could start before the hub had said which airplane it is); flights already loaded without one get it on the next Load from the hub. The hub period list fits its box. Both boxes say Add log files; the line under each says where they are kept. Open the hub stays full screen under the Control Panel's address. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.35 (22-Dec-2026, Wayne): step 1 is two cards side by side (stacked on a phone): This device only (no sign-in, never uploads) and Flight Log Hub (email sign-in; its own drop box adds logs here and at the hub). Logs dropped on the left card no longer go to the hub when signed in. Shared below: Now showing, sample/forget buttons, folds. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.34 (21-Dec-2026, Wayne): the hub sign-in message points up to the sign-in box and says the load starts by itself. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.33 (21-Dec-2026, Wayne): also runs full screen under the Control Panel's own address (App Conventions 4-FS), for people who open the Control Panel from a Home Screen icon or as an installed app. Nothing changes in a browser tab. -->
@@ -2427,7 +2427,6 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   // Drive, and hands them to loadFiles in batches (same checks as picked files). Logs the hub no longer has (removed
   // there) are removed here too, if they came from the hub. Logs that turn out not to be flights are remembered so
   // they aren't downloaded again.
-  const HUB_PAGE = window.ggpSite ? window.APP_ORIGIN + '/hub/' : 'hub/';
   const HUB = '.netlify/functions/hub', HUB_SESS = 'cpa-hub-session', HUB_SKIP = 'g1000Debrief.hubSkip.v1';
   async function hubCall(op, qs){
     let s = ''; try { s = localStorage.getItem(HUB_SESS) || ''; } catch (e) {}
@@ -2534,14 +2533,13 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   }
   $('btnHub').addEventListener('click', loadFromHub);
   // v0.9.33: under the Control Panel's address this app has its own storage and starts empty. Until flights are loaded here
-  // (or the note is hidden), say where the earlier ones are. The hub stays at this app's own address (its Google sign-in).
+  // (or the note is hidden), say where the earlier ones are.
   const MVKEY = 'g1000Debrief.moveNote.v1';
   async function moveNote(){
     if (!window.ggpSite) return;
     let off = false; try { off = localStorage.getItem(MVKEY) === '1'; } catch (e) {}
     $('moveNote').classList.toggle('hidden', off || FL.some(f => !f.example) || (await dbAll()).length > 0);
   }
-  if (window.ggpSite) document.querySelectorAll('a[href="hub/"]').forEach(a => { a.href = HUB_PAGE; });
   $('mvOld').href = window.APP_ORIGIN + '/';
   $('mvX').addEventListener('click', () => { try { localStorage.setItem(MVKEY, '1'); } catch (e) {} moveNote(); });
   $('mvHub').addEventListener('click', () => { $('hubSpan').value = 'all'; $('hubCard').scrollIntoView({ block: 'center' }); loadFromHub(); });
