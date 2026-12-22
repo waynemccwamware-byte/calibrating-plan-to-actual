@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Calibrating your Plan to Actual Flight Data v0.9.36 (22-Dec-2026, Wayne): the tail number is filled in from the hub every time (right after signing in, the load could start before the hub had said which airplane it is); flights already loaded without one get it on the next Load from the hub. The hub period list fits its box. Both boxes say Add log files; the line under each says where they are kept. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.35 (22-Dec-2026, Wayne): step 1 is two cards side by side (stacked on a phone): This device only (no sign-in, never uploads) and Flight Log Hub (email sign-in; its own drop box adds logs here and at the hub). Logs dropped on the left card no longer go to the hub when signed in. Shared below: Now showing, sample/forget buttons, folds. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.34 (21-Dec-2026, Wayne): the hub sign-in message points up to the sign-in box and says the load starts by itself. -->
 <!-- Calibrating your Plan to Actual Flight Data v0.9.33 (21-Dec-2026, Wayne): also runs full screen under the Control Panel's own address (App Conventions 4-FS), for people who open the Control Panel from a Home Screen icon or as an installed app. Nothing changes in a browser tab. -->
@@ -155,6 +156,8 @@
   .src-card .drop .sub{ font-size:12px; color:var(--text-muted); }
   .src-form{ display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:12.5px; }
   #hubRow{ margin:8px 0 0; }
+  #hubRow label{ flex:none; }
+  .src-form #hubSpan{ font:500 13px 'IBM Plex Sans', sans-serif; padding:5px 8px; }
   .src-form[hidden], .src-links[hidden], #hubSignin[hidden], #hubIn[hidden]{ display:none; }
   .src-form .fld{ flex:1 1 auto; width:auto; min-width:0; height:40px; text-align:left; }
   .src-form .btn{ white-space:nowrap; height:40px; padding:0 14px; }
@@ -179,6 +182,7 @@
     #hubRow{ flex-wrap:wrap; }
     #hubEmail{ flex:1 0 100%; } #hubSend{ flex:1 1 auto; } #hubSignin .src-form:first-of-type{ flex-wrap:wrap; }
     #hubRow label{ flex:1 0 100%; }
+    .src-form #hubSpan{ font-size:16px; }
   }
   .step-body .hub-about p.hint{ margin:4px 0 6px; }
   .loaded{ font:500 12.5px 'IBM Plex Mono', monospace; color:var(--teal); margin-top:8px; overflow-wrap:anywhere; }
@@ -589,7 +593,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   <div class="ggp-nav-row"><nav id="ggpNav" class="ggp-nav" aria-label="GeezerGeek Pilot apps"></nav></div>
   <div class="title-row">
     <h1>Calibrating your Plan to Actual Flight Data</h1>
-    <span class="ver mono">v0.9.35</span>
+    <span class="ver mono">v0.9.36</span>
   </div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Load your engine-data logs (a G1000 SD card, Avidyne Entegra engine logs, or a bulk download from FlySto) and your ForeFlight plans. See how far your planning numbers are from what the airplane actually does, and whether the airplane is delivering the fuel flow and speed it should at your density altitude. Logs are read on your device; they go online only if you add them in the Flight Log Hub card (step 1).</p>
   <div class="sample-banner hidden" id="sampleBanner" role="status"></div>
@@ -611,8 +615,8 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
             <p class="hint" id="devHint"></p>
             <label class="drop key" id="drop">
               <input type="file" id="file" accept=".csv,text/csv,.log,.zip,application/zip" multiple>
-              <span><b>Choose log files</b><span class="can-drop"> or drop them here</span></span>
-              <span class="sub">Files<span class="can-drop">, a whole folder</span> or a .zip</span>
+              <span><b>Add log files</b><span class="can-drop"> or drop them here</span></span>
+              <span class="sub">Kept on this device only</span>
             </label>
           </div>
           <div class="src-or" aria-hidden="true"><span>or</span></div>
@@ -636,8 +640,8 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
               <p class="hint" id="hubWho" role="status" aria-live="polite">Checking your hub…</p>
               <label class="drop key" id="dropHub">
                 <input type="file" id="fileHub" accept=".csv,text/csv,.log,.zip,application/zip" multiple>
-                <span><b>Add new logs</b><span class="can-drop"> or drop them here</span></span>
-                <span class="sub">Shown below and saved to the hub</span>
+                <span><b>Add log files</b><span class="can-drop"> or drop them here</span></span>
+                <span class="sub">Kept on this device and in the hub</span>
               </label>
               <div class="src-form" id="hubRow">
                 <label for="hubSpan">Already in the hub:</label>
@@ -664,7 +668,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
           <summary><b>Aircraft:</b> <span id="acSum">add your tail number</span></summary>
           <div class="trow">
             <div class="lbl">Tail number <span class="sub">matches your ForeFlight Flights; looked up in the FAA registry; saved on this device</span></div>
-            <div class="val"><input class="fld" id="setTail" name="aircraft-reg" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" style="width:110px;text-align:left;text-transform:uppercase" placeholder="e.g. N12345"></div>
+            <div class="val"><input class="fld" id="setTail" name="aircraft-reg" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" style="width:110px;text-align:left;text-transform:uppercase" placeholder="N12345"></div>
           </div>
           <div class="hint" id="faaOut" style="font-size:12px;color:var(--text-muted);margin:-2px 0 4px;line-height:1.45"></div>
         </details>
@@ -2443,6 +2447,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       try { cat = await (await hubCall('catalog')).json(); }
       catch (e) { if (e.message === 'signin'){ try { localStorage.removeItem(HUB_SESS); } catch (x) {} hubWho(); say(''); hubMsg('Sign in here (this window keeps its own sign-in). Your flights then load by themselves.'); $('hubCard').scrollIntoView({ block: 'center' }); $('hubEmail').focus({ preventScroll: true }); return; } throw e; }
       // v0.9.30: G1000 logs carry no tail number; the hub's airplane (its Savvy tail) names the logs of its main logger
+      if (!HUBME) await hubWho();   // v0.9.36: right after signing in, the hub's airplane may not be known yet
       const hubTail = HUBME && HUBME.savvy && HUBME.savvy.tail ? HUBME.savvy.tail.toUpperCase() : '';
       const sysN = {}; (cat && Array.isArray(cat.files) ? cat.files : []).forEach(f => { if (f.sysId) sysN[f.sysId] = (sysN[f.sysId] || 0) + 1; });
       const mainSys = (Object.entries(sysN).sort((a, b) => b[1] - a[1])[0] || [])[0] || '';
@@ -2456,6 +2461,12 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       const inHub = new Set(cat.files.map(f => f.name));
       const gone = mine.filter(f => f.hub && !inHub.has(f.file)).map(f => f.file);
       if (gone.length){ await dbDel(gone); FL = FL.filter(f => !gone.includes(f.file)); }
+      // v0.9.36: flights loaded earlier without a tail number take the hub's, when all of them are from its main logger
+      const bare = mine.filter(f => !gone.includes(f.file));
+      if (hubTail && mainSys && !EXAMPLE && !$('setTail').value.trim() && bare.length && bare.every(f => !f.tail && f.sysId === mainSys)){
+        bare.forEach(f => { f.tail = hubTail; }); await dbPut(bare);
+        $('setTail').value = hubTail; readSettings(); faaLookup(); $('settings').open = false; renderAll();
+      }
       const st0 = f => f.startUtc || f.startLocal || '';
       const todo = cat.files.filter(f => (!cut || st0(f).slice(0, 10) >= cut) && !haveNames.has(f.name) && !skip.has(f.h) && !skip.has('name:' + f.name))
         .sort((a, b) => st0(a).localeCompare(st0(b)));
